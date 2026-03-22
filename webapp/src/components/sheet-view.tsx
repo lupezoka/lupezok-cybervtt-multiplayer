@@ -393,14 +393,16 @@ export function SheetView({
             )}
           </div>
 
-          {/* Heal / Damage panel */}
-          {isMaster && (
-            <div className="rounded-[26px] border border-green-500/15 bg-black/45 p-4">
-              <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
-                heal / damage
-              </p>
-              <div className="mt-4 space-y-3">
-                {sheet.resources.map((res) => (
+          {/* Heal / Damage panel — disponível para todos (player e master) */}
+          {/* PC (cyberdefesa), PD (defesa) e CN (cap. neural) são derivados — sem heal/dmg */}
+          <div className="rounded-[26px] border border-green-500/15 bg-black/45 p-4">
+            <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
+              heal / damage
+            </p>
+            <div className="mt-4 space-y-3">
+              {sheet.resources
+                .filter((res) => res.key !== "pc" && res.key !== "pd" && res.key !== "cn")
+                .map((res) => (
                   <div
                     key={res.key}
                     className="flex items-center gap-2 rounded-2xl border border-green-500/10 bg-black/60 px-3 py-2"
@@ -411,21 +413,36 @@ export function SheetView({
                     <span className="glow-text w-12 text-center text-sm font-semibold text-green-50">
                       {res.current}
                     </span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={getAmount(res.key) || ""}
-                      onChange={(e) => setAmount(res.key, parseInt(e.target.value) || 0)}
-                      placeholder="0"
-                      className="w-14 rounded-xl border border-green-300/20 bg-black/80 px-2 py-1 text-center text-sm text-green-100 outline-none focus:border-green-300/60"
-                    />
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setAmount(res.key, Math.max(0, getAmount(res.key) - 1))}
+                        className="flex h-7 w-5 items-center justify-center rounded-l-lg border border-green-500/25 bg-black/80 text-[9px] text-green-400/70 transition hover:border-green-400/50 hover:text-green-300 hover:shadow-[0_0_6px_rgba(0,255,0,0.15)]"
+                      >
+                        ▼
+                      </button>
+                      <input
+                        type="number"
+                        min={0}
+                        value={getAmount(res.key) || ""}
+                        onChange={(e) => setAmount(res.key, parseInt(e.target.value) || 0)}
+                        placeholder="0"
+                        className="cyber-stepper h-7 w-10 border-y border-green-500/25 bg-black/80 text-center text-sm text-green-100 outline-none transition focus:border-green-300/60"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setAmount(res.key, getAmount(res.key) + 1)}
+                        className="flex h-7 w-5 items-center justify-center rounded-r-lg border border-green-500/25 bg-black/80 text-[9px] text-green-400/70 transition hover:border-green-400/50 hover:text-green-300 hover:shadow-[0_0_6px_rgba(0,255,0,0.15)]"
+                      >
+                        ▲
+                      </button>
+                    </div>
                     <SmallButton label="+ heal" onClick={() => applyHeal(res.key)} />
                     <SmallButton label="- dmg" onClick={() => applyDamage(res.key)} variant="danger" />
                   </div>
                 ))}
-              </div>
             </div>
-          )}
+          </div>
 
           {/* Stats with +/- */}
           {(() => {
@@ -887,24 +904,25 @@ export function SheetView({
                   <div
                     key={`${event.time}-${event.title}-${i}`}
                     className={[
-                      "rounded-2xl px-4 py-3",
+                      "rounded-2xl border-l-2 px-4 py-3 transition-all",
                       i === 0
-                        ? "message-highlight"
-                        : "border border-green-500/10 bg-black/60",
+                        ? "message-highlight border border-green-300/30 border-l-green-400 bg-green-950/20 shadow-[0_0_18px_rgba(0,255,0,0.08)]"
+                        : "border border-green-500/12 border-l-green-500/40 bg-black/60 hover:border-green-500/25 hover:bg-black/50",
                     ].join(" ")}
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] uppercase tracking-[0.3em] text-green-400/60">
-                        {event.time}
-                      </span>
-                      <span className="text-xs font-medium uppercase tracking-[0.2em] text-green-200">
+                    <div className="flex items-center gap-3">
+                      <Pill tone={event.tone}>{event.time}</Pill>
+                      <span className={[
+                        "text-xs font-medium uppercase tracking-[0.18em]",
+                        i === 0 ? "glow-text text-green-50" : "text-green-100",
+                      ].join(" ")}>
                         {event.title}
                       </span>
                     </div>
                     <p
                       className={[
                         "mt-2 text-sm leading-6",
-                        i === 0 ? "glow-text-strong text-green-50" : "text-green-100/74",
+                        i === 0 ? "glow-text-strong text-green-50" : "text-green-100/70",
                       ].join(" ")}
                     >
                       {event.detail}

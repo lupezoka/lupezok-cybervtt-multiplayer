@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { LoginProfile } from "@/lib/mock-data";
 
@@ -45,16 +45,45 @@ export function LoginView({
     return () => clearTimeout(timer);
   }, [visibleLines]);
 
+  // Ref para limpar o interval se o componente desmontar durante a animação
+  const progressRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (progressRef.current) clearInterval(progressRef.current);
+    };
+  }, []);
+
+  /**
+   * Barra de progresso com glitch aleatório — adaptado de js.txt (planilha original).
+   * Incrementa 0→100% com 10% de chance de pulo para trás a cada tick.
+   */
   const handleConnect = () => {
     if (connecting) return;
     setConnecting(true);
-    setBarWidth(40);
 
-    setTimeout(() => {
-      onConnect();
-      setConnecting(false);
-      setBarWidth(0);
-    }, 800);
+    let progress = 0;
+    progressRef.current = setInterval(() => {
+      progress += 2;
+
+      // 10% de chance de glitch — barra pula para trás
+      if (Math.random() < 0.1) {
+        setBarWidth(Math.max(0, progress - Math.random() * 10));
+      } else {
+        setBarWidth(progress);
+      }
+
+      if (progress >= 100) {
+        if (progressRef.current) clearInterval(progressRef.current);
+        progressRef.current = null;
+        setBarWidth(100);
+        setTimeout(() => {
+          onConnect();
+          setConnecting(false);
+          setBarWidth(0);
+        }, 200);
+      }
+    }, 25);
   };
 
   const statusMsg = connecting
@@ -113,7 +142,10 @@ export function LoginView({
               <p className="text-[11px] uppercase tracking-[0.45em] text-green-300/60">
                 access gate
               </p>
-              <h3 className="glow-text mt-2 text-2xl font-semibold tracking-[0.16em] text-green-100">
+              <h3
+                className="glitch-mono glow-text mt-2 text-2xl font-semibold tracking-[0.16em] text-green-100"
+                data-text="Login"
+              >
                 Login
               </h3>
             </div>
