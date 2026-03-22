@@ -887,10 +887,10 @@ export function SheetView({
                   <div
                     key={`${event.time}-${event.title}-${i}`}
                     className={[
-                      "rounded-2xl border px-4 py-3",
+                      "rounded-2xl px-4 py-3",
                       i === 0
-                        ? "border-green-300/30 bg-black/50 shadow-[0_0_18px_rgba(0,255,0,0.12)]"
-                        : "border-green-500/10 bg-black/60",
+                        ? "message-highlight"
+                        : "border border-green-500/10 bg-black/60",
                     ].join(" ")}
                   >
                     <div className="flex items-center gap-2">
@@ -904,7 +904,7 @@ export function SheetView({
                     <p
                       className={[
                         "mt-2 text-sm leading-6",
-                        i === 0 ? "glow-pulse text-green-50" : "text-green-100/74",
+                        i === 0 ? "glow-text-strong text-green-50" : "text-green-100/74",
                       ].join(" ")}
                     >
                       {event.detail}

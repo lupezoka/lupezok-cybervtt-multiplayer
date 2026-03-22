@@ -615,14 +615,17 @@ export function CyberPortal() {
     : "mx-auto flex min-h-dvh max-w-4xl items-center px-4 py-5 sm:px-6 lg:px-8";
 
   return (
-    <div className="flicker relative min-h-dvh overflow-hidden bg-black">
-      <div className="absolute inset-0 opacity-90">
-        <div className="absolute left-0 top-0 h-full w-full bg-[radial-gradient(circle_at_center,rgba(0,255,0,0.12),transparent_55%)]" />
-        <div className="absolute left-[-8%] top-12 h-72 w-72 rounded-full bg-green-400/10 blur-3xl" />
-        <div className="absolute right-[-10%] top-24 h-80 w-80 rounded-full bg-green-300/8 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-green-500/10 blur-3xl" />
-        <div className="scanline absolute inset-y-0 left-[12%] w-[1px] bg-gradient-to-b from-transparent via-green-200/60 to-transparent" />
-        <div className="scanline absolute inset-y-0 right-[16%] w-[1px] bg-gradient-to-b from-transparent via-green-200/40 to-transparent [animation-delay:1.5s]" />
+    <div className="screen-grid flicker relative min-h-dvh overflow-hidden">
+      {/* Scanline horizontal overlay */}
+      <div className="scanline-overlay" />
+
+      {/* Ambient glow blobs */}
+      <div className="absolute inset-0 opacity-90 pointer-events-none">
+        <div className="absolute left-[-8%] top-12 h-72 w-72 rounded-full bg-[rgba(0,255,136,0.1)] blur-3xl" />
+        <div className="absolute right-[-10%] top-24 h-80 w-80 rounded-full bg-[rgba(0,255,136,0.08)] blur-3xl" />
+        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-[rgba(0,255,136,0.1)] blur-3xl" />
+        <div className="scanline absolute inset-y-0 left-[12%] w-[1px] bg-gradient-to-b from-transparent via-[rgba(0,255,136,0.6)] to-transparent" />
+        <div className="scanline absolute inset-y-0 right-[16%] w-[1px] bg-gradient-to-b from-transparent via-[rgba(0,255,136,0.4)] to-transparent [animation-delay:1.5s]" />
       </div>
 
       <div className={`relative ${shellClass}`}>
