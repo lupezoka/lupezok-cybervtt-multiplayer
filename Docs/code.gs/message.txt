@@ -1,0 +1,216 @@
+function doGet(){
+
+  return HtmlService
+    .createHtmlOutputFromFile("cyberdeck")
+    .setTitle("NEURAL LINK")
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+
+}
+
+function verificarLogin(user, pass){
+
+  var banco = {
+    "mestre": {
+      senha: "123",
+      url: "https://docs.google.com/spreadsheets/d/1R01Tfddejt_B_SC386rWGt2z-17rMvcat9l4xXSo25E/edit?usp=sharing"
+    },
+
+    "pacheco": {
+      senha: "111",
+      url: "https://docs.google.com/spreadsheets/d/1TCBAvtaumcDuhNXqbsB803mmI3ue5vHgMBpefsjz6d4/edit?usp=sharing"
+    },
+
+    "dante": {
+      senha: "222",
+      url: "https://docs.google.com/spreadsheets/d/1TCBAvtaumcDuhNXqbsB803mmI3ue5vHgMBpefsjz6d4/edit?usp=sharing"
+    },
+
+    "emmy": {
+      senha: "333",
+      url: "https://docs.google.com/spreadsheets/d/1TCBAvtaumcDuhNXqbsB803mmI3ue5vHgMBpefsjz6d4/edit?usp=sharing"
+    },
+
+    "xuxu": {
+      senha: "444",
+      url: "https://docs.google.com/spreadsheets/d/1r-k7wM2p36COBT1fLQtebIJItBfbIjmlEvh-UgSY3-A/edit?usp=sharing"
+    }
+
+  };
+
+  if(banco[user] && banco[user].senha == pass){
+
+    return {
+      status:true,
+      url:banco[user].url
+    };
+
+  }else{
+
+    return {status:false};
+
+  }
+
+}
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('⚡ CYBER HUD')
+    .addItem('INICIAR HACK PRO', 'abrirHUD')
+    .addToUi();
+}
+
+function abrirHUD() {
+  const html = HtmlService.createHtmlOutputFromFile('hud_pro')
+    .setWidth(800)
+    .setHeight(600);
+  
+  SpreadsheetApp.getUi().showModalDialog(html, 'NEURAL INTERFACE');
+}
+
+function getMensagem() {
+  return SpreadsheetApp.getActiveSpreadsheet()
+    .getActiveSheet()
+    .getRange("e95")
+    .getValue();
+}
+
+function adicionarVit() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+
+  // exemplo: somar +1 na célula C11
+  let cell = sheet.getRange("C11");
+  let valor = Number(cell.getValue()) || 0;
+
+  cell.setValue(valor + 1);
+}
+function adicionarAgi() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+
+  // exemplo: somar +1 na célula C12
+  let cell = sheet.getRange("C12");
+  let valor = Number(cell.getValue()) || 0;
+
+  cell.setValue(valor + 1);
+}
+function adicionarInt() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+
+  // exemplo: somar +1 na célula C12
+  let cell = sheet.getRange("C13");
+  let valor = Number(cell.getValue()) || 0;
+
+  cell.setValue(valor + 1);
+}
+function adicionarFor() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+
+  // exemplo: somar +1 na célula C13
+  let cell = sheet.getRange("C14");
+  let valor = Number(cell.getValue()) || 0;
+
+  cell.setValue(valor + 1);
+}
+
+//Remover pontos
+
+//
+
+//
+
+
+
+function retornarVit() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+
+  // exemplo: somar -1 na célula C11
+  let cell = sheet.getRange("C11");
+  let valor = Number(cell.getValue()) || 0;
+
+  cell.setValue(valor - 1);
+}
+function retornarAgi() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+
+  // exemplo: somar -1 na célula C12
+  let cell = sheet.getRange("C12");
+  let valor = Number(cell.getValue()) || 0;
+
+  cell.setValue(valor - 1);
+}
+function retornarInt() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+
+  // exemplo: somar -1 na célula C13
+  let cell = sheet.getRange("C13");
+  let valor = Number(cell.getValue()) || 0;
+
+  cell.setValue(valor - 1);
+}
+function retornarFor() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+
+  // exemplo: somar -1 na célula C14
+  let cell = sheet.getRange("C14");
+  let valor = Number(cell.getValue()) || 0;
+
+  cell.setValue(valor - 1);
+}
+
+//Cura
+//
+//
+
+function adCura() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+
+  for (let row = 17; row <= 19; row++) {
+    let origem = sheet.getRange("F" + row);   // valores a adicionar
+    let destino = sheet.getRange("D" + row);  // célula que receberá a soma
+
+    let valOrigem = Number(origem.getValue()) || 0;
+    let valDestino = Number(destino.getValue()) || 0;
+
+    destino.setValue(valDestino + valOrigem); // soma
+    origem.setValue("");                      // limpa a entrada
+  }
+}
+//dano
+//
+//
+function adDano() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+
+  for (let row = 17; row <= 19; row++) {
+    let origem = sheet.getRange("E" + row);   // valores a adicionar
+    let destino = sheet.getRange("D" + row);  // célula que receberá a soma
+
+    let valOrigem = Number(origem.getValue()) || 0;
+    let valDestino = Number(destino.getValue()) || 0;
+
+    destino.setValue(valDestino - valOrigem); // soma
+    origem.setValue("");                      // limpa a entrada
+  }
+}
+function resetAtribute() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+
+  for (let row = 11; row <= 14; row++) {
+  
+      let destino = sheet.getRange("c" + row);  // célula que receberá o reset
+
+    let valDestino = Number(destino.getValue()) || 0;
+
+    destino.setValue(1); // reseta o valor para 1 (valor base)
+
+  }
+}
+
+function attStats() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getActiveSheet();
+
+  const rangeC = sheet.getRange("C17:C21");
+  const valores = rangeC.getValues();
+
+  const destino = sheet.getRange("D17:D21");
+  destino.setValues(valores);
+}

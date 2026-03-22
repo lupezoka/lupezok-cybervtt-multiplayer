@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+
+
+html,body{
+margin:0;
+height:100%;
+background:black;
+color:#00FF00;
+font-family:Courier New, monospace;
+overflow:hidden;
+}
+
+/* FUNDO HUD */
+
+body{
+background:
+linear-gradient(rgba(0,255,0,0.06) 1px, transparent 1px),
+linear-gradient(90deg, rgba(0,255,0,0.06) 1px, transparent 1px),
+radial-gradient(circle at center, #001100 0%, #000000 80%);
+background-size:40px 40px,40px 40px,cover;
+animation:flicker 3s infinite;
+}
+
+/* SCANLINE CRT + OVERLAY */
+
+body::after{
+content:"";
+position:absolute;
+width:100%;
+height:100%;
+background:
+repeating-linear-gradient(
+transparent 0px,
+transparent 2px,
+rgba(0,255,0,0.04) 3px
+);
+pointer-events:none;
+}
+
+/* FLICKER GLOBAL */
+
+@keyframes flicker{
+0%{opacity:1;}
+5%{opacity:0.85;}
+10%{opacity:1;}
+15%{opacity:0.75;}
+20%{opacity:1;}
+100%{opacity:1;}
+}
+
+/* TERMINAL CENTRAL (menos “caixa”, mais HUD) */
+
+#core{
+position:absolute;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+width:900px;
+max-width:92%;
+height:520px;
+padding:30px;
+text-align:center;
+color:#00FF00;
+}
+
+/* GLOW SUAVE AO REDOR */
+
+#core::before{
+content:"";
+position:absolute;
+inset:0;
+border:1px solid rgba(0,255,0,0.4);
+box-shadow:0 0 25px rgba(0,255,0,0.4);
+pointer-events:none;
+}
+
+/* GLITCH AVANÇADO */
+
+.glitch{
+position:relative;
+color:#00FF00;
+text-shadow:0 0 8px #00FF00;
+}
+
+.glitch::before,
+.glitch::after{
+content:attr(data-text);
+position:absolute;
+left:0;
+width:100%;
+overflow:hidden;
+}
+
+.glitch::before{
+animation:glitchTop 0.3s infinite;
+}
+
+.glitch::after{
+animation:glitchBottom 0.3s infinite;
+}
+
+
+@keyframes glitchTop{
+0%{clip-path:inset(0 0 80% 0); transform:translate(-2px,-1px);}
+50%{clip-path:inset(0 0 60% 0); transform:translate(2px,1px);}
+100%{clip-path:inset(0 0 80% 0); transform:translate(0,0);}
+}
+
+@keyframes glitchBottom{
+0%{clip-path:inset(80% 0 0 0); transform:translate(2px,1px);}
+50%{clip-path:inset(60% 0 0 0); transform:translate(-2px,-1px);}
+100%{clip-path:inset(80% 0 0 0); transform:translate(0,0);}
+}
+
+/* BOOT */
+
+#boot{
+text-align:left;
+height:180px;
+margin-bottom:20px;
+font-size:14px;
+text-shadow:0 0 5px #00FF00;
+}
+
+/* INPUTS */
+
+input{
+background:black;
+border:1px solid rgba(0,255,0,0.6);
+color:#00FF00;
+padding:10px;
+margin:6px;
+width:220px;
+outline:none;
+box-shadow:0 0 5px rgba(0,255,0,0.3);
+}
+
+input:focus{
+box-shadow:0 0 10px #00FF00;
+}
+
+
+button{
+background:#001100;
+border:1px solid #00FF00;
+color:#00FF00;
+padding:10px 25px;
+cursor:pointer;
+transition:all 0.2s;
+}
+
+button:hover{
+background:#002200;
+box-shadow:0 0 10px #00FF00;
+}
+
+/* BARRA PROGRESSO (COM GLOW) */
+
+.bar{
+height:6px;
+background:#00FF00;
+width:0%;
+margin-top:15px;
+transition:width 2s;
+box-shadow:0 0 10px #00FF00;
+}
+
+/* STATUS DESTACADO (tipo output crítico) */
+
+#status{
+margin-top:10px;
+font-size:16px;
+text-shadow:0 0 8px #00FF00, 0 0 20px #00FF00;
+animation:pulse 1.5s infinite;
+}
+
+/* PULSE */
+
+@keyframes pulse{
+0%{opacity:1;}
+50%{opacity:0.7;}
+100%{opacity:1;}
+}
+
+</style>
+</head>
+
+<body>
+<div class="noise">
+<div id="core">
+
+<h2 class="glitch" data-text="NEURAL CYBERDECK v3.0934">NEURAL CYBERDECK v3.0934</h2>
+
+<div id="boot"></div>
+
+<div id="login" style="display:none">
+
+<input id="user" placeholder="USER"><br>
+<input id="pass" type="password" placeholder="PASSWORD"><br>
+<button onclick="connect()">CONNECT</button>
+
+<div class="bar" id="bar"></div>
+<div id="status"></div>
+
+</div>
+
+</div>
+</div>
+<script>
+
+var linhas = [
+"[BOOT  ] Neural kernel loading...",
+"[DATA  ] Accessing nacional.militec database",
+"[SCAN  ] Synaptic implants detected",
+"[NET   ] Quantum tunnel stabilizing",
+"[SEC   ] Firewall engaged",
+"[ACCESS] Terminal access granted"
+];
+
+var i = 0;
+
+function boot(){
+
+  if(i < linhas.length){
+
+    document.getElementById("boot").innerHTML += linhas[i] + "<br>";
+    i++;
+    setTimeout(boot,600);
+
+  }else{
+
+    document.getElementById("login").style.display="block";
+
+  }
+
+}
+
+boot();
+
+function connect(){
+
+  var u = document.getElementById("user").value;
+  var p = document.getElementById("pass").value;
+
+  document.getElementById("status").innerHTML="Validando credenciais...";
+  document.getElementById("bar").style.width="40%";
+
+  google.script.run
+    .withSuccessHandler(loginOk)
+    .verificarLogin(u,p);
+
+}
+function loginOk(r){
+
+  if(r.status){
+
+    document.getElementById("status").innerHTML="✔ LINK ESTABELECIDO";
+    document.getElementById("bar").style.width="100%";
+
+    setTimeout(function(){
+
+      window.location = r.url;
+
+    },1500);
+
+  }else{
+
+    document.getElementById("status").innerHTML="✖ ACESSO NEGADO";
+    document.getElementById("bar").style.width="0%";
+
+  }
+
+}
+setInterval(() => {
+  if (Math.random() < 0.1) {
+    document.body.style.transform = "translate(" + (Math.random()*4-2) + "px," + (Math.random()*4-2) + "px)";
+    setTimeout(() => {
+      document.body.style.transform = "translate(0,0)";
+    }, 50);
+  }
+}, 200);
+</script>
+
+</body>
+</html>

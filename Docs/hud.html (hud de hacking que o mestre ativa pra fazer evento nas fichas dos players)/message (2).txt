@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body {
+      background: black;
+      color: #00ff00;
+      font-family: Courier new, monospace;
+      margin: 0;
+      padding: 20px;
+      overflow: hidden;
+    }
+.mensagem-destaque {
+  font-size: 26px;
+  color: #00ff00;
+  text-shadow: 0 0 8px #00ff00, 0 0 20px #00ff00;
+  margin-top: 10px;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0% { opacity: 1; text-shadow: 0 0 5px #00ff00; }
+  50% { opacity: 0.7; text-shadow: 0 0 20px #00ff00; }
+  100% { opacity: 1; text-shadow: 0 0 5px #00ff00; }
+}
+    /* Scanlines */
+    body::after {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0,255,0,0.03) 0px,
+        rgba(0,255,0,0.03) 1px,
+        transparent 2px
+      );
+      pointer-events: none;
+    }
+
+    #terminal {
+      height: 80vh;
+      overflow: hidden;
+      white-space: pre-line;
+      font-size: 14px;
+    }
+
+    #progressBar {
+      width: 100%;
+      height: 6px;
+      background: rgba(0,255,0,0.2);
+      margin-top: 10px;
+    }
+
+    #progress {
+      height: 100%;
+      width: 0%;
+      background: #00ff00;
+      box-shadow: 0 0 10px #00ff00;
+    }
+
+    /* Flicker da tela */
+    @keyframes flicker {
+      0% { opacity: 1; }
+      5% { opacity: 0.8; }
+      10% { opacity: 1; }
+      15% { opacity: 0.6; }
+      20% { opacity: 1; }
+      100% { opacity: 1; }
+    }
+
+    body {
+      animation: flicker 3s infinite;
+    }
+
+    /* Glitch pesado */
+    .glitch {
+      position: relative;
+      color: #00ff00;
+    }
+
+    .glitch::before,
+    .glitch::after {
+      content: attr(data-text);
+      position: absolute;
+      left: 0;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .glitch::before {
+      color: #00ff00;
+      animation: glitchTop 0.3s infinite;
+    }
+
+    .glitch::after {
+      color: #00ff00;
+      animation: glitchBottom 0.3s infinite;
+    }
+
+    @keyframes glitchTop {
+      0% { clip-path: inset(0 0 80% 0); transform: translate(-1px, -1px); }
+      50% { clip-path: inset(0 0 60% 0); transform: translate(1px, 1px); }
+      100% { clip-path: inset(0 0 80% 0); transform: translate(0, 0); }
+    }
+
+    @keyframes glitchBottom {
+      0% { clip-path: inset(80% 0 0 0); transform: translate(1px, 1px); }
+      50% { clip-path: inset(60% 0 0 0); transform: translate(-1px, -1px); }
+      100% { clip-path: inset(80% 0 0 0); transform: translate(0, 0); }
+    }
+  </style>
+</head>
+
+<body>
+<h2 class="glitch" data-text="EXTERNAL ACCESS">EXTERNAL ACCESS</h2>
+<div id="terminal"></div>
+
+<div id="progressBar">
+  <div id="progress"></div>
+</div>
+
+<script>
+const terminal = document.getElementById("terminal");
+const progress = document.getElementById("progress");
+
+const palavras = [
+  "SCANNING NODE",
+  "DECRYPTING HASH",
+  "BYPASSING FIREWALL",
+  "INJECTING PAYLOAD",
+  "OVERRIDE SECURITY",
+  "ACCESSING CORE"
+];
+
+function gerarLinha() {
+  return palavras[Math.floor(Math.random() * palavras.length)] 
+    + " " + Math.floor(Math.random() * 9999);
+}
+
+// Corrupção de texto
+function corromper(texto) {
+  const chars = "!@#$%&*<>/\\[]";
+  return texto.split("").map(c => 
+    Math.random() < 0.15 ? chars[Math.floor(Math.random()*chars.length)] : c
+  ).join("");
+}
+
+async function digitar(texto, glitch=false) {
+  let linha = document.createElement("div");
+
+  if (glitch) {
+    linha.classList.add("glitch");
+    linha.setAttribute("data-text", texto);
+  }
+
+  terminal.appendChild(linha);
+
+  for (let i = 0; i < texto.length; i++) {
+    let char = texto[i];
+
+    if (glitch && Math.random() < 0.2) {
+      char = corromper(char);
+    }
+
+    linha.innerHTML += char;
+
+    terminal.scrollTop = terminal.scrollHeight;
+    await new Promise(r => setTimeout(r, 10));
+  }
+}
+
+async function barraProgresso() {
+  for (let i = 0; i <= 100; i++) {
+    progress.style.width = i + "%";
+
+    // glitch aleatório na barra
+    if (Math.random() < 0.1) {
+      progress.style.width = (i - Math.random()*10) + "%";
+    }
+
+    await new Promise(r => setTimeout(r, 25));
+  }
+}
+
+async function iniciarHack() {
+
+  await digitar(">> INITIALIZING SYSTEM...");
+  await digitar(">> CONNECTING TO TARGET...\n");
+
+  for (let i = 0; i < 12; i++) {
+    await digitar(gerarLinha(), true);
+  }
+
+  await digitar("\n>> EXECUTING BREACH...\n");
+
+  await barraProgresso();
+
+  const mensagem = await new Promise(resolve => {
+    google.script.run.withSuccessHandler(resolve).getMensagem();
+  });
+  await digitar("\n>> FINAL OUTPUT:\n");
+  await digitar("\n>> " + mensagem, true);
+ let linhaMsg = document.createElement("div");
+linhaMsg.classList.add("mensagem-destaque");
+linhaMsg.innerText = ">> " + mensagem;
+
+terminal.appendChild(linhaMsg);
+terminal.scrollTop = terminal.scrollHeight;
+}
+
+// glitch de tela aleatório
+setInterval(() => {
+  if (Math.random() < 0.1) {
+    document.body.style.transform = "translate(" + (Math.random()*4-2) + "px," + (Math.random()*4-2) + "px)";
+    setTimeout(() => {
+      document.body.style.transform = "translate(0,0)";
+    }, 50);
+  }
+}, 200);
+
+iniciarHack();
+</script>
+
+</body>
+</html>
