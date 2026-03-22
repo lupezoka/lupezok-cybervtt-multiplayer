@@ -1,6 +1,19 @@
 import { useState } from "react";
 
-import { deriveTotalAttributeBudget, deriveTotalSkillBudget, type CromosEntry, type GameResource, type HudEvent, type PlayerSheet, type Reputation, type ResourceKey, type StatKey } from "@/lib/mock-data";
+import {
+  deriveTotalAttributeBudget,
+  deriveTotalSkillBudget,
+  sumImplantBonus,
+  type CromosEntry,
+  type GameResource,
+  type HudEvent,
+  type PlayerSheet,
+  type Reputation,
+  type ResourceKey,
+  type StatKey,
+  type BonusTargetKey,
+  BONUS_TARGET_LABELS,
+} from "@/lib/mock-data";
 
 import { Panel, Pill, ProgressMeter } from "@/components/cyber-ui";
 
@@ -468,7 +481,10 @@ export function SheetView({
                   </div>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {sheet.stats.map((stat) => (
+                  {sheet.stats.map((stat) => {
+                    const bonus = sumImplantBonus(sheet.cyberware, stat.key as BonusTargetKey);
+                    const effectiveValue = stat.value + bonus;
+                    return (
                     <div
                       key={stat.key}
                       className="rounded-3xl border border-green-500/15 bg-black/55 p-4"
@@ -478,13 +494,13 @@ export function SheetView({
                           {stat.label}
                         </p>
                         <p className="glow-text text-xl font-semibold text-green-50">
-                          {stat.value}
+                          {stat.value} {bonus > 0 ? <span className="text-sm text-green-300/60">[+{bonus}]</span> : null}
                         </p>
                       </div>
                       <div className="mt-4 h-2 rounded-full bg-green-950/80">
                         <div
                           className="h-2 rounded-full bg-green-300 shadow-[0_0_12px_rgba(0,255,0,0.55)]"
-                          style={{ width: `${budget > 0 ? Math.min(100, (stat.value / budget) * 100) : 0}%` }}
+                          style={{ width: `${budget > 0 ? Math.min(100, (effectiveValue / budget) * 100) : 0}%` }}
                         />
                       </div>
                       <div className="mt-3 flex justify-end gap-2">
@@ -492,7 +508,8 @@ export function SheetView({
                         <SmallButton label="+1" onClick={() => onStatChange(stat.key, 1)} disabled={sheet.availableAttributePoints <= 0} />
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               </>
             );
@@ -534,7 +551,10 @@ export function SheetView({
                   </div>
                 </div>
                 <div className="mt-3 space-y-1">
-                  {sheet.skills.map((skill) => (
+                  {sheet.skills.map((skill) => {
+                    const bonus = sumImplantBonus(sheet.cyberware, skill.name as BonusTargetKey);
+                    const effectiveLevel = skill.level + bonus;
+                    return (
                     <div
                       key={skill.name}
                       className="flex items-center justify-between border-b border-green-500/8 py-1.5"
@@ -544,12 +564,15 @@ export function SheetView({
                       </span>
                       <span className="ml-2 flex shrink-0 items-center gap-1.5">
                         <SmallButton label="-" onClick={() => onSkillChange(skill.name, -1)} variant="danger" />
-                        <span className="glow-text w-5 text-center text-sm font-semibold text-green-50">{skill.level}</span>
+                        <span className="glow-text w-[60px] text-right text-sm font-semibold text-green-50">
+                           {skill.level} {bonus > 0 ? <span className="text-[10px] text-green-300/60">[+{bonus}] = {effectiveLevel}</span> : null}
+                        </span>
                         <span className="text-[9px] text-green-400/50">{skill.diceCount}d</span>
                         <SmallButton label="+" onClick={() => onSkillChange(skill.name, 1)} disabled={sheet.availableSkillPoints <= 0} />
                       </span>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               </div>
             );
@@ -634,11 +657,15 @@ export function SheetView({
                         <p className="mt-1.5 text-[11px] leading-4 text-green-100/55">
                           {catalogEntry?.description ?? impl.description}
                         </p>
-                        {(catalogEntry?.bonusType || impl.bonuses) && (
+                        {catalogEntry?.bonusType ? (
                           <p className="mt-1 text-[10px] font-semibold text-green-300/80">
-                            {catalogEntry?.bonusType ?? impl.bonuses}
+                            +{catalogEntry.bonusValue} {BONUS_TARGET_LABELS[catalogEntry.bonusType]}
                           </p>
-                        )}
+                        ) : impl.bonusType ? (
+                          <p className="mt-1 text-[10px] font-semibold text-green-300/80">
+                            +{impl.bonusValue} {BONUS_TARGET_LABELS[impl.bonusType]}
+                          </p>
+                        ) : null}
                         <div className="mt-2 flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             {catalogEntry && (
@@ -713,7 +740,7 @@ export function SheetView({
                             </p>
                             {entry.bonusType && (
                               <p className="mt-1 text-[10px] font-semibold text-green-300/80">
-                                {entry.bonusType}
+                                +{entry.bonusValue} {BONUS_TARGET_LABELS[entry.bonusType]}
                               </p>
                             )}
                             <div className="mt-2 flex items-center justify-between">

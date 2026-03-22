@@ -19,11 +19,13 @@ import {
   deriveTotalSkillBudget,
   deriveVidaMax,
   sumCyberwareCN,
+  deriveResources,
   hudFeed as initialHudFeed,
   loginProfiles as initialProfiles,
   playerSheets as initialSheets,
   type CromosEntry,
   type CyberImplant,
+  type GameResource,
   type HudEvent,
   type ImplantType,
   type LoginProfile,
@@ -70,28 +72,66 @@ function useScreenGlitch(probability = 0.04, intervalMs = 500) {
   return ref;
 }
 
+function useStickyState<T>(defaultValue: T, key: string): [T, React.Dispatch<React.SetStateAction<T>>, boolean] {
+  const [value, setValue] = useState<T>(defaultValue);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    const stickyValue = window.localStorage.getItem(key);
+    if (stickyValue !== null) {
+      try {
+        setValue(JSON.parse(stickyValue));
+      } catch (e) {}
+    }
+    setIsLoaded(true);
+  }, [key]);
+
+  useEffect(() => {
+    if (isLoaded) {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    }
+  }, [key, value, isLoaded]);
+
+  return [value, setValue, isLoaded];
+}
+
+function getNewResources(oldResources: GameResource[], vit: number, agi: number, int: number, level: number, cyberware: CyberImplant[]): GameResource[] {
+  const derived = deriveResources(vit, agi, int, level, cyberware);
+  return oldResources.map(oldR => {
+    const newDerivation = derived.find(d => d.key === oldR.key);
+    if (!newDerivation) return oldR;
+    const maxDiff = newDerivation.max - oldR.max;
+    const newCurrent = oldR.key === 'cn' ? newDerivation.current : Math.max(0, Math.min(newDerivation.max, oldR.current + maxDiff));
+    return { ...oldR, max: newDerivation.max, current: newCurrent };
+  });
+}
+
 export function CyberPortal() {
-  const [view, setView] = useState<PortalView>("login");
-  const [selectedHandle, setSelectedHandle] = useState("pacheco");
-  const [loginHandle, setLoginHandle] = useState("mestre");
-  const [loginSecret, setLoginSecret] = useState("123");
-  const [activeHandle, setActiveHandle] = useState<string | null>(null);
+  const [view, setView, viewLoaded] = useStickyState<PortalView>("login", "rpg_view");
+  const [selectedHandle, setSelectedHandle, selectedLoaded] = useStickyState("pacheco", "rpg_selectedHandle");
+  const [loginHandle, setLoginHandle, loginHandleLoaded] = useStickyState("mestre", "rpg_loginHandle");
+  const [loginSecret, setLoginSecret] = useState("123"); // dont save plain pw
+  const [activeHandle, setActiveHandle, activeHandleLoaded] = useStickyState<string | null>(null, "rpg_activeHandle");
   const [loginError, setLoginError] = useState<string | null>(null);
 
-  const [profiles, setProfiles] = useState<LoginProfile[]>(() =>
+  const [profiles, setProfiles, profilesLoaded] = useStickyState<LoginProfile[]>(
     initialProfiles.map((p) => ({ ...p })),
+    "rpg_profiles"
   );
 
-  const [sheets, setSheets] = useState<PlayerSheet[]>(() =>
+  const [sheets, setSheets, sheetsLoaded] = useStickyState<PlayerSheet[]>(
     initialSheets.map((s) => ({
       ...s,
       stats: s.stats.map((st) => ({ ...st })),
       resources: s.resources.map((r) => ({ ...r })),
       notes: [...s.notes],
     })),
+    "rpg_sheets"
   );
-  const [hudEvents, setHudEvents] = useState<HudEvent[]>([...initialHudFeed]);
-  const [cromosItems, setCromosItems] = useState<CromosEntry[]>(() => [...cromosDatabase]);
+  const [hudEvents, setHudEvents, hudLoaded] = useStickyState<HudEvent[]>([...initialHudFeed], "rpg_hudEvents");
+  const [cromosItems, setCromosItems, cromosLoaded] = useStickyState<CromosEntry[]>([...cromosDatabase], "rpg_cromosItems");
+
+  const isLoaded = viewLoaded && selectedLoaded && loginHandleLoaded && activeHandleLoaded && profilesLoaded && sheetsLoaded && hudLoaded && cromosLoaded;
 
   // --- Cross-tab sync via BroadcastChannel ---
   const channelRef = useRef<BroadcastChannel | null>(null);
@@ -126,22 +166,12 @@ export function CyberPortal() {
               const agi = newStats.find((st) => st.key === "agi")?.value ?? 0;
               const int = newStats.find((st) => st.key === "int")?.value ?? 0;
               const statSum = newStats.reduce((sum, st) => sum + st.value, 0);
-              const newMaxes: Record<string, number> = {
-                vida: deriveVidaMax(vit),
-                sanidade: deriveSanidadeMax(int),
-                pe: derivePEMax(int),
-                pc: derivePCMax(vit, int),
-                pd: derivePDMax(vit, agi),
-              };
+
               return {
                 ...s,
                 stats: newStats,
                 availableAttributePoints: deriveAvailableAttributePoints(s.level, statSum),
-                resources: s.resources.map((r) => {
-                  const newMax = newMaxes[r.key];
-                  if (newMax == null || newMax === r.max) return r;
-                  return { ...r, max: newMax, current: Math.min(r.current, newMax) };
-                }),
+                resources: getNewResources(s.resources, vit, agi, int, s.level, s.cyberware),
               };
             }),
           );
@@ -224,14 +254,13 @@ export function CyberPortal() {
               if (!implant) return s;
 
               const newCyberware = [...s.cyberware, implant];
-              const cnUsed = sumCyberwareCN(newCyberware);
-              const cnMax = s.resources.find((r) => r.key === "cn")?.max ?? deriveCnMax(s.level);
+              const vit = s.stats.find((st) => st.key === "vit")?.value ?? 0;
+              const agi = s.stats.find((st) => st.key === "agi")?.value ?? 0;
+              const int = s.stats.find((st) => st.key === "int")?.value ?? 0;
               return {
                 ...s,
                 cyberware: newCyberware,
-                resources: s.resources.map((r) =>
-                  r.key === "cn" ? { ...r, current: Math.max(0, cnMax - cnUsed) } : r,
-                ),
+                resources: getNewResources(s.resources, vit, agi, int, s.level, newCyberware),
               };
             }),
           );
@@ -243,14 +272,13 @@ export function CyberPortal() {
               const tc = msg.trackingCode as string;
               const newCyberware = s.cyberware.filter((c) => c.trackingCode !== tc);
               if (newCyberware.length === s.cyberware.length) return s;
-              const cnUsed = sumCyberwareCN(newCyberware);
-              const cnMax = s.resources.find((r) => r.key === "cn")?.max ?? deriveCnMax(s.level);
+              const vit = s.stats.find((st) => st.key === "vit")?.value ?? 0;
+              const agi = s.stats.find((st) => st.key === "agi")?.value ?? 0;
+              const int = s.stats.find((st) => st.key === "int")?.value ?? 0;
               return {
                 ...s,
                 cyberware: newCyberware,
-                resources: s.resources.map((r) =>
-                  r.key === "cn" ? { ...r, current: Math.max(0, cnMax - cnUsed) } : r,
-                ),
+                resources: getNewResources(s.resources, vit, agi, int, s.level, newCyberware),
               };
             }),
           );
@@ -359,24 +387,11 @@ export function CyberPortal() {
         const int = newStats.find((s) => s.key === "int")?.value ?? 0;
         const statSum = newStats.reduce((sum, s) => sum + s.value, 0);
 
-        const newMaxes: Record<ResourceKey, number> = {
-          vida: deriveVidaMax(vit),
-          sanidade: deriveSanidadeMax(int),
-          pe: derivePEMax(int),
-          pc: derivePCMax(vit, int),
-          pd: derivePDMax(vit, agi),
-          cn: sheet.resources.find((r) => r.key === "cn")?.max ?? 0,
-        };
-
         return {
           ...sheet,
           stats: newStats,
           availableAttributePoints: deriveAvailableAttributePoints(sheet.level, statSum),
-          resources: sheet.resources.map((r) => {
-            const newMax = newMaxes[r.key];
-            if (newMax === r.max) return r;
-            return { ...r, max: newMax, current: Math.min(r.current, newMax) };
-          }),
+          resources: getNewResources(sheet.resources, vit, agi, int, sheet.level, sheet.cyberware),
         };
       });
       broadcast({ type: "stat-change", handle, key, delta });
@@ -482,20 +497,20 @@ export function CyberPortal() {
           name: entry.name,
           manufacturer: entry.manufacturer,
           description: entry.description,
-          bonuses: entry.bonusType || undefined,
+          bonusType: entry.bonusType || null,
+          bonusValue: entry.bonusValue || 0,
           classification: entry.classification,
         };
 
         const newCyberware = [...sheet.cyberware, implant];
-        const cnUsed = sumCyberwareCN(newCyberware);
-        const cnMax = cnResource?.max ?? deriveCnMax(sheet.level);
+        const vit = sheet.stats.find((s) => s.key === "vit")?.value ?? 0;
+        const agi = sheet.stats.find((s) => s.key === "agi")?.value ?? 0;
+        const int = sheet.stats.find((s) => s.key === "int")?.value ?? 0;
 
         return {
           ...sheet,
           cyberware: newCyberware,
-          resources: sheet.resources.map((r) =>
-            r.key === "cn" ? { ...r, current: Math.max(0, cnMax - cnUsed) } : r,
-          ),
+          resources: getNewResources(sheet.resources, vit, agi, int, sheet.level, newCyberware),
         };
       });
 
@@ -509,7 +524,8 @@ export function CyberPortal() {
           name: entry2.name,
           manufacturer: entry2.manufacturer,
           description: entry2.description,
-          bonuses: entry2.bonusType || undefined,
+          bonusType: entry2.bonusType || null,
+          bonusValue: entry2.bonusValue || 0,
           classification: entry2.classification,
         };
         broadcast({ type: "cyberware-install", handle, trackingCode, implant });
@@ -524,15 +540,14 @@ export function CyberPortal() {
         const newCyberware = sheet.cyberware.filter((c) => c.trackingCode !== trackingCode);
         if (newCyberware.length === sheet.cyberware.length) return sheet;
 
-        const cnUsed = sumCyberwareCN(newCyberware);
-        const cnMax = sheet.resources.find((r) => r.key === "cn")?.max ?? deriveCnMax(sheet.level);
+        const vit = sheet.stats.find((s) => s.key === "vit")?.value ?? 0;
+        const agi = sheet.stats.find((s) => s.key === "agi")?.value ?? 0;
+        const int = sheet.stats.find((s) => s.key === "int")?.value ?? 0;
 
         return {
           ...sheet,
           cyberware: newCyberware,
-          resources: sheet.resources.map((r) =>
-            r.key === "cn" ? { ...r, current: Math.max(0, cnMax - cnUsed) } : r,
-          ),
+          resources: getNewResources(sheet.resources, vit, agi, int, sheet.level, newCyberware),
         };
       });
       broadcast({ type: "cyberware-remove", handle, trackingCode });
@@ -556,15 +571,10 @@ export function CyberPortal() {
           updated.availableSkillPoints = deriveAvailableSkillPoints(updated.level, skillSum);
           updated.sweetSpot = deriveSweetSpot(updated.level);
 
-          // Recalculate CN max based on new level
-          const cnMax = deriveCnMax(updated.level);
-          const cnUsed = sumCyberwareCN(updated.cyberware);
-          updated.resources = updated.resources.map((r) => {
-            if (r.key === "cn") {
-              return { ...r, max: cnMax, current: Math.max(0, cnMax - cnUsed) };
-            }
-            return r;
-          });
+          const vit = updated.stats.find((s) => s.key === "vit")?.value ?? 0;
+          const agi = updated.stats.find((s) => s.key === "agi")?.value ?? 0;
+          const int = updated.stats.find((s) => s.key === "int")?.value ?? 0;
+          updated.resources = getNewResources(updated.resources, vit, agi, int, updated.level, updated.cyberware);
         }
 
         return updated;
@@ -642,6 +652,8 @@ export function CyberPortal() {
   const shellClass = isAuthenticated
     ? "mx-auto flex min-h-dvh max-w-7xl flex-col gap-4 px-4 py-5 sm:px-6 lg:px-8"
     : "mx-auto flex min-h-dvh max-w-4xl items-center px-4 py-5 sm:px-6 lg:px-8";
+
+  if (!isLoaded) return null;
 
   return (
     <div ref={screenGlitchRef} className="screen-grid flicker relative min-h-dvh overflow-hidden">

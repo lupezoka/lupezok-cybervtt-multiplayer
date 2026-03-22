@@ -52,6 +52,52 @@ export type ImplantType = "optico" | "protese" | "armadura" | "neural" | "chip";
 
 export type CromosClassification = "PADRAO" | "COMERCIAL" | "MILITAR" | "SECRETO";
 
+export type BonusTargetKey =
+  | "vit" | "agi" | "int" | "for"
+  | "vida" | "sanidade" | "pe" | "pc" | "pd"
+  | "Combate" | "Defesa/Esquiva" | "Pilotagem" | "Hacking" | "Atletismo" 
+  | "Sobrevivencia" | "Carisma" | "Cyberseguranca" | "Intimidacao" 
+  | "Investigacao" | "Percepcao" | "Furtividade" | "Dronagem" 
+  | "Enganacao" | "Mira" | "Enfermagem"
+  | "Medicina" | "Politica Corporativa" | "Streetwise" | "Militar" 
+  | "Engenharia" | "Tecnologia" | "Historia" | "Cultura";
+
+export const BONUS_TARGET_LABELS: Record<BonusTargetKey, string> = {
+  vit: "Vitalidade",
+  agi: "Agilidade",
+  int: "Inteligencia",
+  for: "Forca",
+  vida: "Vida Maxima",
+  sanidade: "Sanidade Maxima",
+  pe: "Energia (PE)",
+  pc: "Cyberdefesa (PC)",
+  pd: "Defesa (PD)",
+  "Combate": "Combate",
+  "Defesa/Esquiva": "Defesa/Esquiva",
+  "Pilotagem": "Pilotagem",
+  "Hacking": "Hacking",
+  "Atletismo": "Atletismo",
+  "Sobrevivencia": "Sobrevivencia",
+  "Carisma": "Carisma",
+  "Cyberseguranca": "Cyberseguranca",
+  "Intimidacao": "Intimidacao",
+  "Investigacao": "Investigacao",
+  "Percepcao": "Percepcao",
+  "Furtividade": "Furtividade",
+  "Dronagem": "Dronagem",
+  "Enganacao": "Enganacao",
+  "Mira": "Mira",
+  "Enfermagem": "Enfermagem",
+  "Medicina": "Medicina",
+  "Politica Corporativa": "Politica Corporativa",
+  "Streetwise": "Streetwise",
+  "Militar": "Militar",
+  "Engenharia": "Engenharia",
+  "Tecnologia": "Tecnologia",
+  "Historia": "Historia",
+  "Cultura": "Cultura",
+};
+
 export type CyberImplant = {
   trackingCode: string;
   type: ImplantType;
@@ -59,7 +105,8 @@ export type CyberImplant = {
   name: string;
   manufacturer?: string;
   description: string;
-  bonuses?: string;
+  bonusType: BonusTargetKey | null;
+  bonusValue: number;
   classification: CromosClassification;
 };
 
@@ -89,7 +136,8 @@ export type CromosEntry = {
   manufacturer: string;
   cnCost: number;
   description: string;
-  bonusType: string;
+  bonusType: BonusTargetKey | null;
+  bonusValue: number;
   classification: CromosClassification;
   price: number;
   serial: string;
@@ -235,22 +283,34 @@ export function sumCyberwareCN(cyberware: CyberImplant[]): number {
   return cyberware.reduce((sum, impl) => sum + impl.cnCost, 0);
 }
 
-/** Gera array de resources derivados dos atributos + level + cyberware */
+/** Soma os bônus de implantes para um alvo específico */
+export function sumImplantBonus(cyberware: CyberImplant[], target: BonusTargetKey): number {
+  return cyberware
+    .filter(c => c.bonusType === target)
+    .reduce((sum, c) => sum + (c.bonusValue ?? 0), 0);
+}
+
+/** Gera array de resources derivados dos atributos (BASE + BÔNUS) + level + cyberware (CN max não recebe bônus) */
 export function deriveResources(
-  vit: number,
-  agi: number,
-  int: number,
+  vitBase: number,
+  agiBase: number,
+  intBase: number,
   level: number,
   cyberware: CyberImplant[],
 ): GameResource[] {
-  const cnMax = deriveCnMax(level);
+  const vit = vitBase + sumImplantBonus(cyberware, "vit");
+  const agi = agiBase + sumImplantBonus(cyberware, "agi");
+  const int = intBase + sumImplantBonus(cyberware, "int");
+
+  const cnMax = deriveCnMax(level); // CN max baseia-se só no level
   const cnUsed = sumCyberwareCN(cyberware);
+
   return [
-    { key: "vida", label: "Vida", current: deriveVidaMax(vit), max: deriveVidaMax(vit) },
-    { key: "sanidade", label: "Sanidade", current: deriveSanidadeMax(int), max: deriveSanidadeMax(int) },
-    { key: "pe", label: "Energia (PE)", current: derivePEMax(int), max: derivePEMax(int) },
-    { key: "pc", label: "Cyberdefesa (PC)", current: derivePCMax(vit, int), max: derivePCMax(vit, int) },
-    { key: "pd", label: "Defesa (PD)", current: derivePDMax(vit, agi), max: derivePDMax(vit, agi) },
+    { key: "vida", label: "Vida", current: deriveVidaMax(vit) + sumImplantBonus(cyberware, "vida"), max: deriveVidaMax(vit) + sumImplantBonus(cyberware, "vida") },
+    { key: "sanidade", label: "Sanidade", current: deriveSanidadeMax(int) + sumImplantBonus(cyberware, "sanidade"), max: deriveSanidadeMax(int) + sumImplantBonus(cyberware, "sanidade") },
+    { key: "pe", label: "Energia (PE)", current: derivePEMax(int) + sumImplantBonus(cyberware, "pe"), max: derivePEMax(int) + sumImplantBonus(cyberware, "pe") },
+    { key: "pc", label: "Cyberdefesa (PC)", current: derivePCMax(vitBase, intBase) + sumImplantBonus(cyberware, "pc"), max: derivePCMax(vit, int) + sumImplantBonus(cyberware, "pc") },
+    { key: "pd", label: "Defesa (PD)", current: derivePDMax(vitBase, agiBase) + sumImplantBonus(cyberware, "pd"), max: derivePDMax(vit, agi) + sumImplantBonus(cyberware, "pd") },
     { key: "cn", label: "Cap. Neural", current: Math.max(0, cnMax - cnUsed), max: cnMax },
   ];
 }
@@ -304,59 +364,59 @@ function makeSkills(overrides: Record<string, number> = {}): Skill[] {
 
 export const cromosDatabase: CromosEntry[] = [
   // --- OPTICOS (4) ---
-  { trackingCode: "opt.p1", type: "optico", name: "Pop.optics v1", manufacturer: "Mitsutaka.Corp", cnCost: 1, description: "Sensores opticos basicos. Enxergue o mundo como ele e.", bonusType: "visual", classification: "PADRAO", price: 800, serial: "NL-2084-0A01" },
-  { trackingCode: "opt.c1", type: "optico", name: "Hawk.eye v2", manufacturer: "Mitsutaka.Corp", cnCost: 3, description: "Zoom optico 8x com estabilizacao neural. +1 Mira.", bonusType: "+1 Mira", classification: "COMERCIAL", price: 3500, serial: "NL-2084-0A02" },
-  { trackingCode: "opt.c2", type: "optico", name: "Thermal.scan v1", manufacturer: "Nacional.Militec", cnCost: 4, description: "Visao termica integrada. Detecta assinaturas de calor ate 200m.", bonusType: "+1 Percepcao", classification: "COMERCIAL", price: 5000, serial: "NL-2084-0A03" },
-  { trackingCode: "opt.s1", type: "optico", name: "Ghost.iris v1", manufacturer: "Nacional.Militec", cnCost: 8, description: "Iris adaptativa com modo stealth e visao multiespectral.", bonusType: "+2 Percepcao, +1 Furtividade", classification: "SECRETO", price: 18000, serial: "NL-2084-0A04" },
+  { trackingCode: "opt.p1", type: "optico", name: "Pop.optics v1", manufacturer: "Mitsutaka.Corp", cnCost: 1, description: "Sensores opticos basicos. Enxergue o mundo como ele e.", bonusType: null, bonusValue: 0, classification: "PADRAO", price: 800, serial: "NL-2084-0A01" },
+  { trackingCode: "opt.c1", type: "optico", name: "Hawk.eye v2", manufacturer: "Mitsutaka.Corp", cnCost: 3, description: "Zoom optico 8x com estabilizacao neural. +1 Mira.", bonusType: "Mira", bonusValue: 1, classification: "COMERCIAL", price: 3500, serial: "NL-2084-0A02" },
+  { trackingCode: "opt.c2", type: "optico", name: "Thermal.scan v1", manufacturer: "Nacional.Militec", cnCost: 4, description: "Visao termica integrada. Detecta assinaturas de calor ate 200m.", bonusType: "Percepcao", bonusValue: 1, classification: "COMERCIAL", price: 5000, serial: "NL-2084-0A03" },
+  { trackingCode: "opt.s1", type: "optico", name: "Ghost.iris v1", manufacturer: "Nacional.Militec", cnCost: 8, description: "Iris adaptativa com modo stealth e visao multiespectral.", bonusType: "Percepcao", bonusValue: 2, classification: "SECRETO", price: 18000, serial: "NL-2084-0A04" }, // FIXME: Tinha +1 Furtividade, quebrado em apenas Percepcao por limitação atual do model (1 bônus).
 
   // --- PROTESES (5) ---
-  { trackingCode: "prot.c1", type: "protese", name: "Titannium.Arm v1", manufacturer: "Nacional.Militec", cnCost: 5, description: "Protese de titanio Nacional.Militec. Forca bruta em forma de membro.", bonusType: "+3 FOR, +2 VIT", classification: "COMERCIAL", price: 8000, serial: "NL-2084-1B01" },
-  { trackingCode: "prot.c2", type: "protese", name: "Micro Actuator", manufacturer: "SynthCorp", cnCost: 3, description: "Micro servos musculares para movimentos silenciosos.", bonusType: "+2 Furtividade", classification: "COMERCIAL", price: 4000, serial: "NL-2084-1B02" },
-  { trackingCode: "prot.c3", type: "protese", name: "Reflex.Tendons v1", manufacturer: "BioForge", cnCost: 4, description: "Tendoes sinteticos de resposta rapida. Reflexos aumentados.", bonusType: "+2 AGI", classification: "COMERCIAL", price: 6000, serial: "NL-2084-1B03" },
-  { trackingCode: "prot.m1", type: "protese", name: "Gorilla.Arms v1", manufacturer: "Nacional.Militec", cnCost: 7, description: "Bracos de combate pesado com servos hidraulicos. Esmaga concreto.", bonusType: "+5 FOR", classification: "MILITAR", price: 15000, serial: "NL-2084-1B04" },
-  { trackingCode: "prot.c4", type: "protese", name: "Carbon.Legs v1", manufacturer: "BioForge", cnCost: 5, description: "Pernas de fibra de carbono. Saltos de ate 6m.", bonusType: "+2 Atletismo", classification: "COMERCIAL", price: 7500, serial: "NL-2084-1B05" },
+  { trackingCode: "prot.c1", type: "protese", name: "Titannium.Arm v1", manufacturer: "Nacional.Militec", cnCost: 5, description: "Protese de titanio Nacional.Militec. Forca bruta em forma de membro.", bonusType: "for", bonusValue: 3, classification: "COMERCIAL", price: 8000, serial: "NL-2084-1B01" },
+  { trackingCode: "prot.c2", type: "protese", name: "Micro Actuator", manufacturer: "SynthCorp", cnCost: 3, description: "Micro servos musculares para movimentos silenciosos.", bonusType: "Furtividade", bonusValue: 2, classification: "COMERCIAL", price: 4000, serial: "NL-2084-1B02" },
+  { trackingCode: "prot.c3", type: "protese", name: "Reflex.Tendons v1", manufacturer: "BioForge", cnCost: 4, description: "Tendoes sinteticos de resposta rapida. Reflexos aumentados.", bonusType: "agi", bonusValue: 2, classification: "COMERCIAL", price: 6000, serial: "NL-2084-1B03" },
+  { trackingCode: "prot.m1", type: "protese", name: "Gorilla.Arms v1", manufacturer: "Nacional.Militec", cnCost: 7, description: "Bracos de combate pesado com servos hidraulicos. Esmaga concreto.", bonusType: "for", bonusValue: 5, classification: "MILITAR", price: 15000, serial: "NL-2084-1B04" },
+  { trackingCode: "prot.c4", type: "protese", name: "Carbon.Legs v1", manufacturer: "BioForge", cnCost: 5, description: "Pernas de fibra de carbono. Saltos de ate 6m.", bonusType: "Atletismo", bonusValue: 2, classification: "COMERCIAL", price: 7500, serial: "NL-2084-1B05" },
 
   // --- ARMADURAS (4) ---
-  { trackingCode: "armour.c1", type: "armadura", name: "Dermashield v1", manufacturer: "SynthCorp", cnCost: 5, description: "Camadas sinteticas de protecao sob a pele.", bonusType: "+1 PD", classification: "COMERCIAL", price: 5000, serial: "NL-2084-2C01" },
-  { trackingCode: "armour.c2", type: "armadura", name: "Arc Filter", manufacturer: "Nacional.Militec", cnCost: 8, description: "Blindagem contra pulsos eletromagneticos.", bonusType: "+2 PC", classification: "COMERCIAL", price: 9000, serial: "NL-2084-2C02" },
-  { trackingCode: "armour.m1", type: "armadura", name: "Sub.Dermal Plate", manufacturer: "Nacional.Militec", cnCost: 6, description: "Placas subdermais de grau militar. Resistencia balistica.", bonusType: "+2 PD", classification: "MILITAR", price: 12000, serial: "NL-2084-2C03" },
-  { trackingCode: "armour.s1", type: "armadura", name: "Reactive.Layer v1", manufacturer: "Nacional.Militec", cnCost: 10, description: "Armadura reativa que endurece no impacto. Tecnologia classificada.", bonusType: "+3 PD, +1 PC", classification: "SECRETO", price: 25000, serial: "NL-2084-2C04" },
+  { trackingCode: "armour.c1", type: "armadura", name: "Dermashield v1", manufacturer: "SynthCorp", cnCost: 5, description: "Camadas sinteticas de protecao sob a pele.", bonusType: "pd", bonusValue: 1, classification: "COMERCIAL", price: 5000, serial: "NL-2084-2C01" },
+  { trackingCode: "armour.c2", type: "armadura", name: "Arc Filter", manufacturer: "Nacional.Militec", cnCost: 8, description: "Blindagem contra pulsos eletromagneticos.", bonusType: "pc", bonusValue: 2, classification: "COMERCIAL", price: 9000, serial: "NL-2084-2C02" },
+  { trackingCode: "armour.m1", type: "armadura", name: "Sub.Dermal Plate", manufacturer: "Nacional.Militec", cnCost: 6, description: "Placas subdermais de grau militar. Resistencia balistica.", bonusType: "pd", bonusValue: 2, classification: "MILITAR", price: 12000, serial: "NL-2084-2C03" },
+  { trackingCode: "armour.s1", type: "armadura", name: "Reactive.Layer v1", manufacturer: "Nacional.Militec", cnCost: 10, description: "Armadura reativa que endurece no impacto. Tecnologia classificada.", bonusType: "pd", bonusValue: 3, classification: "SECRETO", price: 25000, serial: "NL-2084-2C04" },
 
   // --- NEURAIS (6) ---
-  { trackingCode: "neural.s1", type: "neural", name: "Sandevisk v0.92", manufacturer: "Nacional.Militec", cnCost: 15, description: "RAM Neural Secreta. Dilatacao temporal subjetiva.", bonusType: "+10 AGI", classification: "SECRETO", price: 50000, serial: "NL-2084-3D01" },
-  { trackingCode: "neural.s2", type: "neural", name: "Covert Mesh", manufacturer: "SynthCorp", cnCost: 12, description: "Malha neural de camuflagem eletromagnetica.", bonusType: "+3 Furtividade", classification: "SECRETO", price: 35000, serial: "NL-2084-3D02" },
-  { trackingCode: "neural.c1", type: "neural", name: "Signal Bloom", manufacturer: "Mitsutaka.Corp", cnCost: 8, description: "Amplificador de sinais para analise em tempo real.", bonusType: "+2 Hacking", classification: "COMERCIAL", price: 12000, serial: "NL-2084-3D03" },
-  { trackingCode: "neural.c2", type: "neural", name: "Neon Spine", manufacturer: "BioForge", cnCost: 10, description: "Coluna neural com buffer de emergencia.", bonusType: "+2 Enfermagem", classification: "COMERCIAL", price: 18000, serial: "NL-2084-3D04" },
-  { trackingCode: "neural.c3", type: "neural", name: "Synapse.Boost v1", manufacturer: "Mitsutaka.Corp", cnCost: 6, description: "Booster sinaptico. Processamento cerebral acelerado.", bonusType: "+2 INT", classification: "COMERCIAL", price: 8000, serial: "NL-2084-3D05" },
-  { trackingCode: "neural.p1", type: "neural", name: "Memory.Bank v1", manufacturer: "Mitsutaka.Corp", cnCost: 2, description: "Banco de memoria expandido. Armazena ate 2Tb de dados.", bonusType: "+1 Investigacao", classification: "PADRAO", price: 2000, serial: "NL-2084-3D06" },
+  { trackingCode: "neural.s1", type: "neural", name: "Sandevisk v0.92", manufacturer: "Nacional.Militec", cnCost: 15, description: "RAM Neural Secreta. Dilatacao temporal subjetiva.", bonusType: "agi", bonusValue: 10, classification: "SECRETO", price: 50000, serial: "NL-2084-3D01" },
+  { trackingCode: "neural.s2", type: "neural", name: "Covert Mesh", manufacturer: "SynthCorp", cnCost: 12, description: "Malha neural de camuflagem eletromagnetica.", bonusType: "Furtividade", bonusValue: 3, classification: "SECRETO", price: 35000, serial: "NL-2084-3D02" },
+  { trackingCode: "neural.c1", type: "neural", name: "Signal Bloom", manufacturer: "Mitsutaka.Corp", cnCost: 8, description: "Amplificador de sinais para analise em tempo real.", bonusType: "Hacking", bonusValue: 2, classification: "COMERCIAL", price: 12000, serial: "NL-2084-3D03" },
+  { trackingCode: "neural.c2", type: "neural", name: "Neon Spine", manufacturer: "BioForge", cnCost: 10, description: "Coluna neural com buffer de emergencia.", bonusType: "Enfermagem", bonusValue: 2, classification: "COMERCIAL", price: 18000, serial: "NL-2084-3D04" },
+  { trackingCode: "neural.c3", type: "neural", name: "Synapse.Boost v1", manufacturer: "Mitsutaka.Corp", cnCost: 6, description: "Booster sinaptico. Processamento cerebral acelerado.", bonusType: "int", bonusValue: 2, classification: "COMERCIAL", price: 8000, serial: "NL-2084-3D05" },
+  { trackingCode: "neural.p1", type: "neural", name: "Memory.Bank v1", manufacturer: "Mitsutaka.Corp", cnCost: 2, description: "Banco de memoria expandido. Armazena ate 2Tb de dados.", bonusType: "Investigacao", bonusValue: 1, classification: "PADRAO", price: 2000, serial: "NL-2084-3D06" },
 
   // --- CHIPS (7) ---
-  { trackingCode: "chip.c1", type: "chip", name: "Karatec v1", manufacturer: "Mitsutaka.Corp", cnCost: 2, description: "Skill chip. Faixa Preta em 2Gb.", bonusType: "+1 Combate", classification: "COMERCIAL", price: 3000, serial: "NL-2084-4E01" },
-  { trackingCode: "chip.c2", type: "chip", name: "Auditory Spike", manufacturer: "SynthCorp", cnCost: 2, description: "Amplificador auditivo de frequencia expandida.", bonusType: "+1 Percepcao", classification: "COMERCIAL", price: 2500, serial: "NL-2084-4E02" },
-  { trackingCode: "chip.c3", type: "chip", name: "Cipher Mind", manufacturer: "Mitsutaka.Corp", cnCost: 4, description: "Co-processador criptografico integrado.", bonusType: "+2 Cyberseguranca", classification: "COMERCIAL", price: 6000, serial: "NL-2084-4E03" },
-  { trackingCode: "chip.c4", type: "chip", name: "Echo Filter", manufacturer: "SynthCorp", cnCost: 3, description: "Filtro de ruido neural para foco em dados.", bonusType: "+1 Investigacao", classification: "COMERCIAL", price: 4000, serial: "NL-2084-4E04" },
-  { trackingCode: "chip.c5", type: "chip", name: "Ghost Cache", manufacturer: "SynthCorp", cnCost: 5, description: "Memoria volatil para dados sensiveis.", bonusType: "+1 Cyberseguranca", classification: "COMERCIAL", price: 7000, serial: "NL-2084-4E05" },
-  { trackingCode: "chip.p1", type: "chip", name: "Linguist.Mod v1", manufacturer: "Mitsutaka.Corp", cnCost: 1, description: "Modulo de traducao simultanea. 14 idiomas.", bonusType: "+1 Carisma", classification: "PADRAO", price: 1500, serial: "NL-2084-4E06" },
-  { trackingCode: "chip.c6", type: "chip", name: "Skill.Wire v1", manufacturer: "BioForge", cnCost: 3, description: "Interface de download de habilidades motoras.", bonusType: "+1 Atletismo", classification: "COMERCIAL", price: 4500, serial: "NL-2084-4E07" },
+  { trackingCode: "chip.c1", type: "chip", name: "Karatec v1", manufacturer: "Mitsutaka.Corp", cnCost: 2, description: "Skill chip. Faixa Preta em 2Gb.", bonusType: "Combate", bonusValue: 1, classification: "COMERCIAL", price: 3000, serial: "NL-2084-4E01" },
+  { trackingCode: "chip.c2", type: "chip", name: "Auditory Spike", manufacturer: "SynthCorp", cnCost: 2, description: "Amplificador auditivo de frequencia expandida.", bonusType: "Percepcao", bonusValue: 1, classification: "COMERCIAL", price: 2500, serial: "NL-2084-4E02" },
+  { trackingCode: "chip.c3", type: "chip", name: "Cipher Mind", manufacturer: "Mitsutaka.Corp", cnCost: 4, description: "Co-processador criptografico integrado.", bonusType: "Cyberseguranca", bonusValue: 2, classification: "COMERCIAL", price: 6000, serial: "NL-2084-4E03" },
+  { trackingCode: "chip.c4", type: "chip", name: "Echo Filter", manufacturer: "SynthCorp", cnCost: 3, description: "Filtro de ruido neural para foco em dados.", bonusType: "Investigacao", bonusValue: 1, classification: "COMERCIAL", price: 4000, serial: "NL-2084-4E04" },
+  { trackingCode: "chip.c5", type: "chip", name: "Ghost Cache", manufacturer: "SynthCorp", cnCost: 5, description: "Memoria volatil para dados sensiveis.", bonusType: "Cyberseguranca", bonusValue: 1, classification: "COMERCIAL", price: 7000, serial: "NL-2084-4E05" },
+  { trackingCode: "chip.p1", type: "chip", name: "Linguist.Mod v1", manufacturer: "Mitsutaka.Corp", cnCost: 1, description: "Modulo de traducao simultanea. 14 idiomas.", bonusType: "Carisma", bonusValue: 1, classification: "PADRAO", price: 1500, serial: "NL-2084-4E06" },
+  { trackingCode: "chip.c6", type: "chip", name: "Skill.Wire v1", manufacturer: "BioForge", cnCost: 3, description: "Interface de download de habilidades motoras.", bonusType: "Atletismo", bonusValue: 1, classification: "COMERCIAL", price: 4500, serial: "NL-2084-4E07" },
 
   // --- ARMAS (7) ---
-  { trackingCode: "iagun.s1", type: "arma", name: "Redected", manufacturer: "Nacional.Militec", cnCost: 0, description: "Pistola-tec automatica tipo glock. 1d12+INT. +1 Mira.", bonusType: "1d12+INT, +1 Mira", classification: "SECRETO", price: 20000, serial: "NL-2084-5F01" },
-  { trackingCode: "gun.c1", type: "arma", name: "Coltec", manufacturer: "Nacional.Militec", cnCost: 0, description: "Pistola-tec classica tipo colt. 1d4+AGI/FOR.", bonusType: "1d4+AGI/FOR", classification: "COMERCIAL", price: 1000, serial: "NL-2084-5F02" },
-  { trackingCode: "kata.c1", type: "arma", name: "Samurai", manufacturer: "Artesanal", cnCost: 0, description: "Katana tradicional de aco temperado. 1d4+AGI/FOR.", bonusType: "1d4+AGI/FOR", classification: "COMERCIAL", price: 1000, serial: "NL-2084-5F03" },
-  { trackingCode: "knife.c1", type: "arma", name: "Signal Knife", manufacturer: "SynthCorp", cnCost: 0, description: "Faca tatica com disruptor de sinal. 1d4+FOR.", bonusType: "1d4+FOR", classification: "COMERCIAL", price: 800, serial: "NL-2084-5F04" },
-  { trackingCode: "gun.c2", type: "arma", name: "Shotblast v1", manufacturer: "Nacional.Militec", cnCost: 0, description: "Escopeta tatica de curto alcance. 2d6+FOR. Spread.", bonusType: "2d6+FOR", classification: "COMERCIAL", price: 2500, serial: "NL-2084-5F05" },
-  { trackingCode: "gun.m1", type: "arma", name: "Railpistol v1", manufacturer: "Nacional.Militec", cnCost: 0, description: "Pistola de trilho magnetico. 2d8+INT. Perfura armadura.", bonusType: "2d8+INT", classification: "MILITAR", price: 8000, serial: "NL-2084-5F06" },
-  { trackingCode: "kata.m1", type: "arma", name: "Mono.Blade", manufacturer: "Mitsutaka.Corp", cnCost: 0, description: "Lamina monomolecular. 2d6+AGI. Ignora armadura leve.", bonusType: "2d6+AGI", classification: "MILITAR", price: 5000, serial: "NL-2084-5F07" },
+  { trackingCode: "iagun.s1", type: "arma", name: "Redected", manufacturer: "Nacional.Militec", cnCost: 0, description: "Pistola-tec automatica tipo glock. 1d12+INT. +1 Mira.", bonusType: "Mira", bonusValue: 1, classification: "SECRETO", price: 20000, serial: "NL-2084-5F01" },
+  { trackingCode: "gun.c1", type: "arma", name: "Coltec", manufacturer: "Nacional.Militec", cnCost: 0, description: "Pistola-tec classica tipo colt. 1d4+AGI/FOR.", bonusType: null, bonusValue: 0, classification: "COMERCIAL", price: 1000, serial: "NL-2084-5F02" },
+  { trackingCode: "kata.c1", type: "arma", name: "Samurai", manufacturer: "Artesanal", cnCost: 0, description: "Katana tradicional de aco temperado. 1d4+AGI/FOR.", bonusType: null, bonusValue: 0, classification: "COMERCIAL", price: 1000, serial: "NL-2084-5F03" },
+  { trackingCode: "knife.c1", type: "arma", name: "Signal Knife", manufacturer: "SynthCorp", cnCost: 0, description: "Faca tatica com disruptor de sinal. 1d4+FOR.", bonusType: null, bonusValue: 0, classification: "COMERCIAL", price: 800, serial: "NL-2084-5F04" },
+  { trackingCode: "gun.c2", type: "arma", name: "Shotblast v1", manufacturer: "Nacional.Militec", cnCost: 0, description: "Escopeta tatica de curto alcance. 2d6+FOR. Spread.", bonusType: null, bonusValue: 0, classification: "COMERCIAL", price: 2500, serial: "NL-2084-5F05" },
+  { trackingCode: "gun.m1", type: "arma", name: "Railpistol v1", manufacturer: "Nacional.Militec", cnCost: 0, description: "Pistola de trilho magnetico. 2d8+INT. Perfura armadura.", bonusType: null, bonusValue: 0, classification: "MILITAR", price: 8000, serial: "NL-2084-5F06" },
+  { trackingCode: "kata.m1", type: "arma", name: "Mono.Blade", manufacturer: "Mitsutaka.Corp", cnCost: 0, description: "Lamina monomolecular. 2d6+AGI. Ignora armadura leve.", bonusType: null, bonusValue: 0, classification: "MILITAR", price: 5000, serial: "NL-2084-5F07" },
 
   // --- UTILIDADES (8) ---
-  { trackingCode: "tool.c1", type: "util", name: "Lockpick Set", manufacturer: "SynthCorp", cnCost: 0, description: "Kit de arrombamento eletronico multi-freq.", bonusType: "ferramenta", classification: "COMERCIAL", price: 500, serial: "NL-2084-6G01" },
-  { trackingCode: "tac.c1", type: "util", name: "Smoke Shard", manufacturer: "Nacional.Militec", cnCost: 0, description: "Granada de fumaca compacta. Raio 5m.", bonusType: "tatico", classification: "COMERCIAL", price: 300, serial: "NL-2084-6G02" },
-  { trackingCode: "com.c1", type: "util", name: "Comlink", manufacturer: "Mitsutaka.Corp", cnCost: 0, description: "Comunicador criptografado de curto alcance.", bonusType: "comunicacao", classification: "COMERCIAL", price: 200, serial: "NL-2084-6G03" },
-  { trackingCode: "scan.c1", type: "util", name: "Scanner", manufacturer: "Mitsutaka.Corp", cnCost: 0, description: "Scanner de frequencias e sinais eletromagneticos.", bonusType: "ferramenta", classification: "COMERCIAL", price: 2000, serial: "NL-2084-6G04" },
-  { trackingCode: "med.c1", type: "util", name: "Med Patch", manufacturer: "BioForge", cnCost: 0, description: "Adesivo de cura rapida com nanobots. Restaura 1d6 Vida.", bonusType: "cura", classification: "COMERCIAL", price: 600, serial: "NL-2084-6G05" },
-  { trackingCode: "flash.c1", type: "util", name: "Flash Drive", manufacturer: "Mitsutaka.Corp", cnCost: 0, description: "Armazenamento portatil criptografado. 4Tb.", bonusType: "ferramenta", classification: "COMERCIAL", price: 100, serial: "NL-2084-6G06" },
-  { trackingCode: "patch.c1", type: "util", name: "Patch Kit", manufacturer: "BioForge", cnCost: 0, description: "Kit de reparo para hardware e firmware.", bonusType: "ferramenta", classification: "COMERCIAL", price: 400, serial: "NL-2084-6G07" },
-  { trackingCode: "tape.c1", type: "util", name: "Signal Tape", manufacturer: "SynthCorp", cnCost: 0, description: "Fita de interferencia de sinal. Uso unico.", bonusType: "tatico", classification: "COMERCIAL", price: 150, serial: "NL-2084-6G08" },
+  { trackingCode: "tool.c1", type: "util", name: "Lockpick Set", manufacturer: "SynthCorp", cnCost: 0, description: "Kit de arrombamento eletronico multi-freq.", bonusType: null, bonusValue: 0, classification: "COMERCIAL", price: 500, serial: "NL-2084-6G01" },
+  { trackingCode: "tac.c1", type: "util", name: "Smoke Shard", manufacturer: "Nacional.Militec", cnCost: 0, description: "Granada de fumaca compacta. Raio 5m.", bonusType: null, bonusValue: 0, classification: "COMERCIAL", price: 300, serial: "NL-2084-6G02" },
+  { trackingCode: "com.c1", type: "util", name: "Comlink", manufacturer: "Mitsutaka.Corp", cnCost: 0, description: "Comunicador criptografado de curto alcance.", bonusType: null, bonusValue: 0, classification: "COMERCIAL", price: 200, serial: "NL-2084-6G03" },
+  { trackingCode: "scan.c1", type: "util", name: "Scanner", manufacturer: "Mitsutaka.Corp", cnCost: 0, description: "Scanner de frequencias e sinais eletromagneticos.", bonusType: null, bonusValue: 0, classification: "COMERCIAL", price: 2000, serial: "NL-2084-6G04" },
+  { trackingCode: "med.c1", type: "util", name: "Med Patch", manufacturer: "BioForge", cnCost: 0, description: "Adesivo de cura rapida com nanobots. Restaura 1d6 Vida.", bonusType: null, bonusValue: 0, classification: "COMERCIAL", price: 600, serial: "NL-2084-6G05" },
+  { trackingCode: "flash.c1", type: "util", name: "Flash Drive", manufacturer: "Mitsutaka.Corp", cnCost: 0, description: "Armazenamento portatil criptografado. 4Tb.", bonusType: null, bonusValue: 0, classification: "COMERCIAL", price: 100, serial: "NL-2084-6G06" },
+  { trackingCode: "patch.c1", type: "util", name: "Patch Kit", manufacturer: "BioForge", cnCost: 0, description: "Kit de reparo para hardware e firmware.", bonusType: null, bonusValue: 0, classification: "COMERCIAL", price: 400, serial: "NL-2084-6G07" },
+  { trackingCode: "tape.c1", type: "util", name: "Signal Tape", manufacturer: "SynthCorp", cnCost: 0, description: "Fita de interferencia de sinal. Uso unico.", bonusType: null, bonusValue: 0, classification: "COMERCIAL", price: 150, serial: "NL-2084-6G08" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -443,32 +503,32 @@ export const loginProfiles: LoginProfile[] = [
 // ---------------------------------------------------------------------------
 
 const pachecoCyberware: CyberImplant[] = [
-  { trackingCode: "opt.p1", type: "optico", cnCost: 1, name: "Pop.optics v1", manufacturer: "Mitsutaka.Corp", description: "Sensores opticos Mitsutaka.Corp. Enxergue o mundo.", classification: "PADRAO" },
-  { trackingCode: "prot.c1", type: "protese", cnCost: 5, name: "Titannium.Arm v1", manufacturer: "Nacional.Militec", description: "Protese de titanio Nacional.Militec.", bonuses: "+3 FOR / +2 VIT", classification: "COMERCIAL" },
-  { trackingCode: "armour.c1", type: "armadura", cnCost: 5, name: "Dermashield v1", manufacturer: "SynthCorp", description: "Camadas sinteticas sob a pele.", bonuses: "+1 PD", classification: "COMERCIAL" },
-  { trackingCode: "neural.s1", type: "neural", cnCost: 15, name: "Sandevisk v0.92", manufacturer: "Nacional.Militec", description: "RAM Neural Secreta. Dilatacao temporal subjetiva.", bonuses: "+10 AGI", classification: "SECRETO" },
-  { trackingCode: "chip.c1", type: "chip", cnCost: 2, name: "Karatec v1", manufacturer: "Mitsutaka.Corp", description: "Skill chip. Faixa Preta em 2Gb.", bonuses: "+1 Combate", classification: "COMERCIAL" },
+  { trackingCode: "opt.p1", type: "optico", cnCost: 1, name: "Pop.optics v1", manufacturer: "Mitsutaka.Corp", description: "Sensores opticos Mitsutaka.Corp. Enxergue o mundo.", bonusType: null, bonusValue: 0, classification: "PADRAO" },
+  { trackingCode: "prot.c1", type: "protese", cnCost: 5, name: "Titannium.Arm v1", manufacturer: "Nacional.Militec", description: "Protese de titanio Nacional.Militec.", bonusType: "for", bonusValue: 3, classification: "COMERCIAL" },
+  { trackingCode: "armour.c1", type: "armadura", cnCost: 5, name: "Dermashield v1", manufacturer: "SynthCorp", description: "Camadas sinteticas sob a pele.", bonusType: "pd", bonusValue: 1, classification: "COMERCIAL" },
+  { trackingCode: "neural.s1", type: "neural", cnCost: 15, name: "Sandevisk v0.92", manufacturer: "Nacional.Militec", description: "RAM Neural Secreta. Dilatacao temporal subjetiva.", bonusType: "agi", bonusValue: 10, classification: "SECRETO" },
+  { trackingCode: "chip.c1", type: "chip", cnCost: 2, name: "Karatec v1", manufacturer: "Mitsutaka.Corp", description: "Skill chip. Faixa Preta em 2Gb.", bonusType: "Combate", bonusValue: 1, classification: "COMERCIAL" },
 ];
 
 const danteCyberware: CyberImplant[] = [
-  { trackingCode: "opt.p1", type: "optico", cnCost: 1, name: "Pop.optics v1", manufacturer: "Mitsutaka.Corp", description: "Sensores opticos Mitsutaka.Corp.", classification: "PADRAO" },
-  { trackingCode: "chip.c2", type: "chip", cnCost: 2, name: "Auditory Spike", manufacturer: "SynthCorp", description: "Amplificador auditivo de frequencia expandida.", bonuses: "+1 Percepcao", classification: "COMERCIAL" },
-  { trackingCode: "prot.c2", type: "protese", cnCost: 3, name: "Micro Actuator", manufacturer: "SynthCorp", description: "Micro servos musculares para movimentos silenciosos.", bonuses: "+2 Furtividade", classification: "COMERCIAL" },
-  { trackingCode: "neural.s2", type: "neural", cnCost: 12, name: "Covert Mesh", manufacturer: "SynthCorp", description: "Malha neural de camuflagem eletromagnetica.", bonuses: "+3 Furtividade", classification: "SECRETO" },
+  { trackingCode: "opt.p1", type: "optico", cnCost: 1, name: "Pop.optics v1", manufacturer: "Mitsutaka.Corp", description: "Sensores opticos Mitsutaka.Corp.", bonusType: null, bonusValue: 0, classification: "PADRAO" },
+  { trackingCode: "chip.c2", type: "chip", cnCost: 2, name: "Auditory Spike", manufacturer: "SynthCorp", description: "Amplificador auditivo de frequencia expandida.", bonusType: "Percepcao", bonusValue: 1, classification: "COMERCIAL" },
+  { trackingCode: "prot.c2", type: "protese", cnCost: 3, name: "Micro Actuator", manufacturer: "SynthCorp", description: "Micro servos musculares para movimentos silenciosos.", bonusType: "Furtividade", bonusValue: 2, classification: "COMERCIAL" },
+  { trackingCode: "neural.s2", type: "neural", cnCost: 12, name: "Covert Mesh", manufacturer: "SynthCorp", description: "Malha neural de camuflagem eletromagnetica.", bonusType: "Furtividade", bonusValue: 3, classification: "SECRETO" },
 ];
 
 const emmyCyberware: CyberImplant[] = [
-  { trackingCode: "opt.p1", type: "optico", cnCost: 1, name: "Pop.optics v1", manufacturer: "Mitsutaka.Corp", description: "Sensores opticos Mitsutaka.Corp.", classification: "PADRAO" },
-  { trackingCode: "neural.c1", type: "neural", cnCost: 8, name: "Signal Bloom", manufacturer: "Mitsutaka.Corp", description: "Amplificador de sinais para analise em tempo real.", bonuses: "+2 Hacking", classification: "COMERCIAL" },
-  { trackingCode: "chip.c3", type: "chip", cnCost: 4, name: "Cipher Mind", manufacturer: "Mitsutaka.Corp", description: "Co-processador criptografico integrado.", bonuses: "+2 Cyberseguranca", classification: "COMERCIAL" },
-  { trackingCode: "chip.c4", type: "chip", cnCost: 3, name: "Echo Filter", manufacturer: "SynthCorp", description: "Filtro de ruido neural para foco em dados.", bonuses: "+1 Investigacao", classification: "COMERCIAL" },
+  { trackingCode: "opt.p1", type: "optico", cnCost: 1, name: "Pop.optics v1", manufacturer: "Mitsutaka.Corp", description: "Sensores opticos Mitsutaka.Corp.", bonusType: null, bonusValue: 0, classification: "PADRAO" },
+  { trackingCode: "neural.c1", type: "neural", cnCost: 8, name: "Signal Bloom", manufacturer: "Mitsutaka.Corp", description: "Amplificador de sinais para analise em tempo real.", bonusType: "Hacking", bonusValue: 2, classification: "COMERCIAL" },
+  { trackingCode: "chip.c3", type: "chip", cnCost: 4, name: "Cipher Mind", manufacturer: "Mitsutaka.Corp", description: "Co-processador criptografico integrado.", bonusType: "Cyberseguranca", bonusValue: 2, classification: "COMERCIAL" },
+  { trackingCode: "chip.c4", type: "chip", cnCost: 3, name: "Echo Filter", manufacturer: "SynthCorp", description: "Filtro de ruido neural para foco em dados.", bonusType: "Investigacao", bonusValue: 1, classification: "COMERCIAL" },
 ];
 
 const xuxuCyberware: CyberImplant[] = [
-  { trackingCode: "opt.p1", type: "optico", cnCost: 1, name: "Pop.optics v1", manufacturer: "Mitsutaka.Corp", description: "Sensores opticos Mitsutaka.Corp.", classification: "PADRAO" },
-  { trackingCode: "neural.c2", type: "neural", cnCost: 10, name: "Neon Spine", manufacturer: "BioForge", description: "Coluna neural com buffer de emergencia.", bonuses: "+2 Enfermagem", classification: "COMERCIAL" },
-  { trackingCode: "chip.c5", type: "chip", cnCost: 5, name: "Ghost Cache", manufacturer: "SynthCorp", description: "Memoria volatil para dados sensiveis.", bonuses: "+1 Cyberseguranca", classification: "COMERCIAL" },
-  { trackingCode: "armour.c2", type: "armadura", cnCost: 8, name: "Arc Filter", manufacturer: "Nacional.Militec", description: "Blindagem contra pulsos eletromagneticos.", bonuses: "+2 PC", classification: "COMERCIAL" },
+  { trackingCode: "opt.p1", type: "optico", cnCost: 1, name: "Pop.optics v1", manufacturer: "Mitsutaka.Corp", description: "Sensores opticos Mitsutaka.Corp.", bonusType: null, bonusValue: 0, classification: "PADRAO" },
+  { trackingCode: "neural.c2", type: "neural", cnCost: 10, name: "Neon Spine", manufacturer: "BioForge", description: "Coluna neural com buffer de emergencia.", bonusType: "Enfermagem", bonusValue: 2, classification: "COMERCIAL" },
+  { trackingCode: "chip.c5", type: "chip", cnCost: 5, name: "Ghost Cache", manufacturer: "SynthCorp", description: "Memoria volatil para dados sensiveis.", bonusType: "Cyberseguranca", bonusValue: 1, classification: "COMERCIAL" },
+  { trackingCode: "armour.c2", type: "armadura", cnCost: 8, name: "Arc Filter", manufacturer: "Nacional.Militec", description: "Blindagem contra pulsos eletromagneticos.", bonusType: "pc", bonusValue: 2, classification: "COMERCIAL" },
 ];
 
 // Stats: Pacheco VIT=7 AGI=6 INT=5 FOR=4 (sum=22, level 3 budget=22)

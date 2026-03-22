@@ -3,12 +3,49 @@
 import { useState } from "react";
 
 import {
+  type BonusTargetKey,
   type CromosClassification,
   type CromosEntry,
   type CromosType,
 } from "@/lib/mock-data";
 
 import { Panel, Pill } from "@/components/cyber-ui";
+
+const BONUS_TARGETS: { label: string; value: BonusTargetKey }[] = [
+  { label: "Vitalidade", value: "vit" },
+  { label: "Agilidade", value: "agi" },
+  { label: "Inteligencia", value: "int" },
+  { label: "Forca", value: "for" },
+  { label: "Vida Maxima", value: "vida" },
+  { label: "Sanidade Maxima", value: "sanidade" },
+  { label: "Energia Maxima (PE)", value: "pe" },
+  { label: "Cyberdefesa Maxima (PC)", value: "pc" },
+  { label: "Defesa Maxima (PD)", value: "pd" },
+  { label: "Combate", value: "Combate" },
+  { label: "Defesa/Esquiva", value: "Defesa/Esquiva" },
+  { label: "Pilotagem", value: "Pilotagem" },
+  { label: "Hacking", value: "Hacking" },
+  { label: "Atletismo", value: "Atletismo" },
+  { label: "Sobrevivencia", value: "Sobrevivencia" },
+  { label: "Carisma", value: "Carisma" },
+  { label: "Cyberseguranca", value: "Cyberseguranca" },
+  { label: "Intimidacao", value: "Intimidacao" },
+  { label: "Investigacao", value: "Investigacao" },
+  { label: "Percepcao", value: "Percepcao" },
+  { label: "Furtividade", value: "Furtividade" },
+  { label: "Dronagem", value: "Dronagem" },
+  { label: "Enganacao", value: "Enganacao" },
+  { label: "Mira", value: "Mira" },
+  { label: "Enfermagem", value: "Enfermagem" },
+  { label: "Medicina", value: "Medicina" },
+  { label: "Politica Corporativa", value: "Politica Corporativa" },
+  { label: "Streetwise", value: "Streetwise" },
+  { label: "Militar", value: "Militar" },
+  { label: "Engenharia", value: "Engenharia" },
+  { label: "Tecnologia", value: "Tecnologia" },
+  { label: "Historia", value: "Historia" },
+  { label: "Cultura", value: "Cultura" },
+];
 
 const TYPE_LABELS: Record<CromosType, string> = {
   optico: "Optico",
@@ -38,7 +75,8 @@ function emptyEntry(): CromosEntry {
     manufacturer: "",
     cnCost: 0,
     description: "",
-    bonusType: "",
+    bonusType: null,
+    bonusValue: 0,
     classification: "COMERCIAL",
     price: 0,
     serial: `NL-2084-${Math.random().toString(16).slice(2, 6).toUpperCase()}`,
@@ -349,13 +387,26 @@ function CromosForm({
 
         {/* Bonus */}
         <FormField label="Bonus">
-          <input
-            type="text"
-            value={entry.bonusType}
-            onChange={(e) => set("bonusType", e.target.value)}
-            className="form-input"
-            placeholder="+2 Hacking"
-          />
+          <div className="flex gap-2">
+            <select
+              value={entry.bonusType ?? ""}
+              onChange={(e) => set("bonusType", (e.target.value || null) as BonusTargetKey | null)}
+              className="form-input flex-1"
+            >
+              <option value="">Nenhum</option>
+              {BONUS_TARGETS.map((t) => (
+                <option key={t.value} value={t.value}>{t.label}</option>
+              ))}
+            </select>
+            <input
+              type="number"
+              value={entry.bonusValue}
+              onChange={(e) => set("bonusValue", parseInt(e.target.value) || 0)}
+              className="form-input w-20 text-center"
+              placeholder="+2"
+              disabled={!entry.bonusType}
+            />
+          </div>
         </FormField>
 
         {/* Serial */}
@@ -470,9 +521,9 @@ function CromosCard({
       </p>
 
       {/* Bonus */}
-      {item.bonusType && item.bonusType !== "visual" && item.bonusType !== "ferramenta" && item.bonusType !== "tatico" && item.bonusType !== "comunicacao" && item.bonusType !== "cura" && (
+      {item.bonusType && (
         <p className="mt-2 text-[10px] font-semibold text-green-300/80">
-          {item.bonusType}
+          {item.bonusValue > 0 ? "+" : ""}{item.bonusValue} {item.bonusType}
         </p>
       )}
 
