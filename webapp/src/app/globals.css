@@ -1,18 +1,18 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------------
-   Cyberpunk Design Tokens — baseado no style.html original da planilha
-   Cor primaria: #00ff88 / rgb(0,255,136)
+   Cyberpunk Design Tokens
+   Cor primaria: #00ff00 / rgb(0,255,0)
    --------------------------------------------------------------------------- */
 
 :root {
   --cyber-r: 0;
   --cyber-g: 255;
-  --cyber-b: 136;
+  --cyber-b: 0;
   --cyber-rgb: var(--cyber-r), var(--cyber-g), var(--cyber-b);
-  --cyber-green: #00ff88;
-  --cyber-dark: #00110a;
-  --cyber-bg: #03140d;
+  --cyber-green: #00ff00;
+  --cyber-dark: #001100;
+  --cyber-bg: #031400;
   --background: #000000;
   --foreground: #ededed;
 }
@@ -22,12 +22,38 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* Paleta green override → baseada em #00FF00 */
+  --color-green-50: #e6ffe6;
+  --color-green-100: #b3ffb3;
+  --color-green-200: #80ff80;
+  --color-green-300: #4dff4d;
+  --color-green-400: #1aff1a;
+  --color-green-500: #00ff00;
+  --color-green-600: #00cc00;
+  --color-green-700: #009900;
+  --color-green-800: #006600;
+  --color-green-900: #003300;
+  --color-green-950: #001a00;
+
+  /* Paleta lime override → mesma base #00FF00 para consistência */
+  --color-lime-50: #e6ffe6;
+  --color-lime-100: #b3ffb3;
+  --color-lime-200: #80ff80;
+  --color-lime-300: #4dff4d;
+  --color-lime-400: #1aff1a;
+  --color-lime-500: #00ff00;
+  --color-lime-600: #00cc00;
+  --color-lime-700: #009900;
+  --color-lime-800: #006600;
+  --color-lime-900: #003300;
+  --color-lime-950: #001a00;
 }
 
 body {
   background: #000;
   color: var(--cyber-green);
-  font-family: Consolas, "Courier New", monospace;
+  font-family: var(--font-share-tech), Consolas, "Courier New", monospace;
 }
 
 /* ---------------------------------------------------------------------------
@@ -75,15 +101,15 @@ body {
 
 @keyframes flicker {
   0%   { opacity: 1; }
-  5%   { opacity: 0.87; }
-  10%  { opacity: 1; }
-  15%  { opacity: 0.78; }
-  20%  { opacity: 1; }
+  2%   { opacity: 0.92; }
+  4%   { opacity: 1; }
+  6%   { opacity: 0.85; }
+  8%   { opacity: 1; }
   100% { opacity: 1; }
 }
 
 .flicker {
-  animation: flicker 3s infinite;
+  animation: flicker 8s infinite;
 }
 
 /* ---------------------------------------------------------------------------
@@ -106,15 +132,13 @@ body {
     inset 0 0 30px rgba(var(--cyber-rgb), 0.06);
 }
 
-/* CRT frame curvature effect */
+/* CRT frame accent — compatível com border-radius (sem border-image) */
 .crt-frame {
-  border-image: linear-gradient(
-    135deg,
-    rgba(var(--cyber-rgb), 0.4),
-    rgba(var(--cyber-rgb), 0.1) 40%,
-    rgba(var(--cyber-rgb), 0.1) 60%,
-    rgba(var(--cyber-rgb), 0.4)
-  ) 1;
+  border-color: rgba(var(--cyber-rgb), 0.4);
+  box-shadow:
+    0 0 25px rgba(var(--cyber-rgb), 0.15),
+    inset 0 0 25px rgba(var(--cyber-rgb), 0.04),
+    0 0 1px rgba(var(--cyber-rgb), 0.35);
 }
 
 /* ---------------------------------------------------------------------------
@@ -139,24 +163,68 @@ body {
 
 .glitch-title::before {
   color: #ff0040;
-  animation: glitchTop 0.3s infinite;
+  animation: glitchTop 6s infinite;
 }
 
 .glitch-title::after {
   color: #00d4ff;
-  animation: glitchBottom 0.3s infinite;
+  animation: glitchBottom 6s infinite;
 }
 
 @keyframes glitchTop {
-  0%   { clip-path: inset(0 0 80% 0); transform: translate(-2px, -1px); }
-  50%  { clip-path: inset(0 0 60% 0); transform: translate(2px, 1px); }
-  100% { clip-path: inset(0 0 80% 0); transform: translate(0, 0); }
+  0%, 90% { clip-path: inset(0 0 100% 0); transform: translate(0, 0); }
+  92%     { clip-path: inset(0 0 80% 0); transform: translate(-2px, -1px); }
+  96%     { clip-path: inset(0 0 60% 0); transform: translate(2px, 1px); }
+  100%    { clip-path: inset(0 0 100% 0); transform: translate(0, 0); }
 }
 
 @keyframes glitchBottom {
-  0%   { clip-path: inset(80% 0 0 0); transform: translate(2px, 1px); }
-  50%  { clip-path: inset(60% 0 0 0); transform: translate(-2px, -1px); }
-  100% { clip-path: inset(80% 0 0 0); transform: translate(0, 0); }
+  0%, 90% { clip-path: inset(100% 0 0 0); transform: translate(0, 0); }
+  92%     { clip-path: inset(80% 0 0 0); transform: translate(2px, 1px); }
+  96%     { clip-path: inset(60% 0 0 0); transform: translate(-2px, -1px); }
+  100%    { clip-path: inset(100% 0 0 0); transform: translate(0, 0); }
+}
+
+/* ---------------------------------------------------------------------------
+   Glitch Mono — variante monocromática do style2 (mesmo verde nos pseudos)
+   Mais sutil que o glitch-title (chromatic). Usar em textos menores.
+   --------------------------------------------------------------------------- */
+
+.glitch-mono {
+  position: relative;
+  color: var(--cyber-green);
+}
+
+.glitch-mono::before,
+.glitch-mono::after {
+  content: attr(data-text);
+  position: absolute;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  color: var(--cyber-green);
+}
+
+.glitch-mono::before {
+  animation: glitchMonoTop 6s infinite;
+}
+
+.glitch-mono::after {
+  animation: glitchMonoBottom 6s infinite;
+}
+
+@keyframes glitchMonoTop {
+  0%, 90% { clip-path: inset(0 0 100% 0); transform: translate(0, 0); }
+  92%     { clip-path: inset(0 0 80% 0); transform: translate(-1px, -1px); }
+  96%     { clip-path: inset(0 0 60% 0); transform: translate(1px, 1px); }
+  100%    { clip-path: inset(0 0 100% 0); transform: translate(0, 0); }
+}
+
+@keyframes glitchMonoBottom {
+  0%, 90% { clip-path: inset(100% 0 0 0); transform: translate(0, 0); }
+  92%     { clip-path: inset(80% 0 0 0); transform: translate(1px, 1px); }
+  96%     { clip-path: inset(60% 0 0 0); transform: translate(-1px, -1px); }
+  100%    { clip-path: inset(100% 0 0 0); transform: translate(0, 0); }
 }
 
 /* ---------------------------------------------------------------------------
@@ -176,16 +244,18 @@ body {
    --------------------------------------------------------------------------- */
 
 @keyframes pulse {
-  0%   { opacity: 1; }
-  50%  { opacity: 0.72; }
-  100% { opacity: 1; }
+  0%   { opacity: 1; text-shadow: 0 0 5px var(--cyber-green); }
+  50%  { opacity: 0.7; text-shadow: 0 0 20px var(--cyber-green); }
+  100% { opacity: 1; text-shadow: 0 0 5px var(--cyber-green); }
 }
 
 .message-highlight {
   padding: 14px;
   border: 1px solid rgba(var(--cyber-rgb), 0.3);
+  font-size: 1.1em;
+  color: var(--cyber-green);
   text-shadow: 0 0 8px var(--cyber-green), 0 0 20px var(--cyber-green);
-  animation: pulse 1.6s infinite;
+  animation: pulse 1.5s infinite;
   background: rgba(var(--cyber-rgb), 0.03);
 }
 
@@ -250,8 +320,8 @@ body {
    --------------------------------------------------------------------------- */
 
 @keyframes glowPulse {
-  0%, 100% { text-shadow: 0 0 5px var(--cyber-green); }
-  50% { text-shadow: 0 0 20px var(--cyber-green), 0 0 40px var(--cyber-green); }
+  0%, 100% { text-shadow: 0 0 5px var(--cyber-green); opacity: 1; }
+  50% { text-shadow: 0 0 20px var(--cyber-green), 0 0 40px var(--cyber-green); opacity: 0.85; }
 }
 .glow-pulse {
   animation: glowPulse 1.5s infinite;
@@ -272,7 +342,7 @@ body {
   color: rgba(var(--cyber-rgb), 0.9);
   outline: none;
   transition: border-color 0.15s;
-  font-family: Consolas, "Courier New", monospace;
+  font-family: var(--font-share-tech), Consolas, "Courier New", monospace;
 }
 .form-input:focus {
   border-color: rgba(var(--cyber-rgb), 0.6);
@@ -284,6 +354,19 @@ body {
 .form-input option {
   background: #0a0a0a;
   color: rgba(var(--cyber-rgb), 0.9);
+}
+
+/* ---------------------------------------------------------------------------
+   Hide native number input spinners
+   --------------------------------------------------------------------------- */
+
+input[type="number"].cyber-stepper::-webkit-outer-spin-button,
+input[type="number"].cyber-stepper::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"].cyber-stepper {
+  -moz-appearance: textfield;
 }
 
 /* ---------------------------------------------------------------------------

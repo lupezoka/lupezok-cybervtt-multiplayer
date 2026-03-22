@@ -43,6 +43,33 @@ import { SheetView } from "@/components/sheet-view";
 
 const IMPLANT_TYPES = new Set(["optico", "protese", "armadura", "neural", "chip"]);
 
+/**
+ * Random screen micro-glitch — adaptado de js.txt (planilha original).
+ * A cada `intervalMs`, há `probability` de chance de aplicar um translate
+ * aleatório no container, resetando após 50ms.
+ */
+function useScreenGlitch(probability = 0.04, intervalMs = 500) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (Math.random() < probability && ref.current) {
+        const x = Math.random() * 4 - 2;
+        const y = Math.random() * 4 - 2;
+        ref.current.style.transform = `translate(${x}px, ${y}px)`;
+        setTimeout(() => {
+          if (ref.current) {
+            ref.current.style.transform = "translate(0, 0)";
+          }
+        }, 50);
+      }
+    }, intervalMs);
+    return () => clearInterval(id);
+  }, [probability, intervalMs]);
+
+  return ref;
+}
+
 export function CyberPortal() {
   const [view, setView] = useState<PortalView>("login");
   const [selectedHandle, setSelectedHandle] = useState("pacheco");
@@ -610,22 +637,24 @@ export function CyberPortal() {
     broadcast({ type: "broadcast-event", event });
   }, [broadcast]);
 
+  const screenGlitchRef = useScreenGlitch();
+
   const shellClass = isAuthenticated
     ? "mx-auto flex min-h-dvh max-w-7xl flex-col gap-4 px-4 py-5 sm:px-6 lg:px-8"
     : "mx-auto flex min-h-dvh max-w-4xl items-center px-4 py-5 sm:px-6 lg:px-8";
 
   return (
-    <div className="screen-grid flicker relative min-h-dvh overflow-hidden">
+    <div ref={screenGlitchRef} className="screen-grid flicker relative min-h-dvh overflow-hidden">
       {/* Scanline horizontal overlay */}
       <div className="scanline-overlay" />
 
       {/* Ambient glow blobs */}
       <div className="absolute inset-0 opacity-90 pointer-events-none">
-        <div className="absolute left-[-8%] top-12 h-72 w-72 rounded-full bg-[rgba(0,255,136,0.1)] blur-3xl" />
-        <div className="absolute right-[-10%] top-24 h-80 w-80 rounded-full bg-[rgba(0,255,136,0.08)] blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-[rgba(0,255,136,0.1)] blur-3xl" />
-        <div className="scanline absolute inset-y-0 left-[12%] w-[1px] bg-gradient-to-b from-transparent via-[rgba(0,255,136,0.6)] to-transparent" />
-        <div className="scanline absolute inset-y-0 right-[16%] w-[1px] bg-gradient-to-b from-transparent via-[rgba(0,255,136,0.4)] to-transparent [animation-delay:1.5s]" />
+        <div className="absolute left-[-8%] top-12 h-72 w-72 rounded-full bg-[rgba(0,255,0,0.1)] blur-3xl" />
+        <div className="absolute right-[-10%] top-24 h-80 w-80 rounded-full bg-[rgba(0,255,0,0.08)] blur-3xl" />
+        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-[rgba(0,255,0,0.1)] blur-3xl" />
+        <div className="scanline absolute inset-y-0 left-[12%] w-[1px] bg-gradient-to-b from-transparent via-[rgba(0,255,0,0.6)] to-transparent" />
+        <div className="scanline absolute inset-y-0 right-[16%] w-[1px] bg-gradient-to-b from-transparent via-[rgba(0,255,0,0.4)] to-transparent [animation-delay:1.5s]" />
       </div>
 
       <div className={`relative ${shellClass}`}>

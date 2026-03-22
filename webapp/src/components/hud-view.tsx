@@ -91,7 +91,7 @@ export function HudView({
 
           {/* Event feed */}
           <div className="rounded-[28px] border border-green-300/20 bg-black/55 p-5">
-            <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
+            <p className="text-[11px] uppercase tracking-[0.45em] text-green-300/60">
               Event feed
             </p>
             <div className="mt-4 max-h-[420px] space-y-3 overflow-y-auto">
@@ -99,23 +99,28 @@ export function HudView({
                 <div
                   key={`${event.time}-${event.title}-${i}`}
                   className={[
-                    "flex items-start gap-4 rounded-3xl px-4 py-4",
+                    "rounded-2xl border-l-2 px-4 py-4 transition-all",
                     i === 0
-                      ? "message-highlight"
-                      : "border border-green-500/12 bg-black/70",
+                      ? "message-highlight border border-green-300/30 border-l-green-400 bg-green-950/20 shadow-[0_0_18px_rgba(0,255,0,0.08)]"
+                      : "border border-green-500/12 border-l-green-500/40 bg-black/70 hover:border-green-500/25 hover:bg-black/60",
                   ].join(" ")}
                 >
-                  <Pill tone={event.tone}>{event.time}</Pill>
-                  <div className="flex-1">
-                    <p className="font-medium uppercase tracking-[0.18em] text-green-50">
-                      {event.title}
-                    </p>
-                    <p className={[
-                      "mt-2 text-sm leading-6",
-                      i === 0 ? "glow-text-strong text-green-50" : "text-green-100/74",
-                    ].join(" ")}>
-                      {event.detail}
-                    </p>
+                  <div className="flex items-start gap-3">
+                    <Pill tone={event.tone}>{event.time}</Pill>
+                    <div className="flex-1">
+                      <p className={[
+                        "text-xs font-medium uppercase tracking-[0.18em]",
+                        i === 0 ? "glow-text text-green-50" : "text-green-100",
+                      ].join(" ")}>
+                        {event.title}
+                      </p>
+                      <p className={[
+                        "mt-2 text-sm leading-6",
+                        i === 0 ? "glow-text-strong text-green-50" : "text-green-100/70",
+                      ].join(" ")}>
+                        {event.detail}
+                      </p>
+                    </div>
                   </div>
                 </div>
               ))}
