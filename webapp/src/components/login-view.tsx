@@ -72,7 +72,7 @@ export function LoginView({
               boot sequence
             </p>
             <h2
-              className="glitch glow-text mt-3 text-3xl font-semibold tracking-[0.18em] text-green-100"
+              className="glitch-title glow-text mt-3 text-3xl font-semibold tracking-[0.18em] text-green-100"
               data-text="NEURAL CYBERDECK"
             >
               NEURAL CYBERDECK
@@ -86,7 +86,7 @@ export function LoginView({
             <p className="text-[11px] uppercase tracking-[0.45em] text-green-300/60">
               boot log
             </p>
-            <div className="mt-4 space-y-2 font-mono text-sm text-green-100/80">
+            <div className="glow-text mt-4 space-y-2 font-mono text-sm text-green-100/80">
               {bootLines.slice(0, visibleLines).map((line) => (
                 <div
                   key={line}

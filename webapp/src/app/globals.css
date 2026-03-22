@@ -1,8 +1,20 @@
 @import "tailwindcss";
 
+/* ---------------------------------------------------------------------------
+   Cyberpunk Design Tokens — baseado no style.html original da planilha
+   Cor primaria: #00ff88 / rgb(0,255,136)
+   --------------------------------------------------------------------------- */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --cyber-r: 0;
+  --cyber-g: 255;
+  --cyber-b: 136;
+  --cyber-rgb: var(--cyber-r), var(--cyber-g), var(--cyber-b);
+  --cyber-green: #00ff88;
+  --cyber-dark: #00110a;
+  --cyber-bg: #03140d;
+  --background: #000000;
+  --foreground: #ededed;
 }
 
 @theme inline {
@@ -12,20 +24,192 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #000;
+  color: var(--cyber-green);
+  font-family: Consolas, "Courier New", monospace;
 }
 
-/* Boot line fade-in */
+/* ---------------------------------------------------------------------------
+   Screen Grid — fundo CRT com grid de 40px (do original)
+   --------------------------------------------------------------------------- */
+
+.screen-grid {
+  background:
+    linear-gradient(rgba(var(--cyber-rgb), 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--cyber-rgb), 0.06) 1px, transparent 1px),
+    radial-gradient(circle at center, var(--cyber-bg) 0%, #000 78%);
+  background-size: 40px 40px, 40px 40px, cover;
+}
+
+/* ---------------------------------------------------------------------------
+   Scanlines — overlay horizontal CRT (do original)
+   --------------------------------------------------------------------------- */
+
+.scanline-overlay {
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    transparent 0,
+    transparent 2px,
+    rgba(var(--cyber-rgb), 0.035) 3px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* Scanlines verticais animadas (ja existiam) */
+.scanline {
+  animation: scanlineMove 4s linear infinite;
+}
+
+@keyframes scanlineMove {
+  0% { opacity: 0.3; }
+  50% { opacity: 0.7; }
+  100% { opacity: 0.3; }
+}
+
+/* ---------------------------------------------------------------------------
+   Flicker — efeito CRT intermitente (do original)
+   --------------------------------------------------------------------------- */
+
+@keyframes flicker {
+  0%   { opacity: 1; }
+  5%   { opacity: 0.87; }
+  10%  { opacity: 1; }
+  15%  { opacity: 0.78; }
+  20%  { opacity: 1; }
+  100% { opacity: 1; }
+}
+
+.flicker {
+  animation: flicker 3s infinite;
+}
+
+/* ---------------------------------------------------------------------------
+   Panel — borda + glow CRT (do original, com inner glow)
+   --------------------------------------------------------------------------- */
+
+.panel {
+  position: relative;
+  border: 1px solid rgba(var(--cyber-rgb), 0.35);
+  box-shadow:
+    0 0 20px rgba(var(--cyber-rgb), 0.18),
+    inset 0 0 20px rgba(var(--cyber-rgb), 0.05);
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.panel-accent {
+  box-shadow:
+    0 0 30px rgba(var(--cyber-rgb), 0.22),
+    inset 0 0 30px rgba(var(--cyber-rgb), 0.06);
+}
+
+/* CRT frame curvature effect */
+.crt-frame {
+  border-image: linear-gradient(
+    135deg,
+    rgba(var(--cyber-rgb), 0.4),
+    rgba(var(--cyber-rgb), 0.1) 40%,
+    rgba(var(--cyber-rgb), 0.1) 60%,
+    rgba(var(--cyber-rgb), 0.4)
+  ) 1;
+}
+
+/* ---------------------------------------------------------------------------
+   Glitch Title — efeito de glitch com clip-path (do original)
+   --------------------------------------------------------------------------- */
+
+.glitch-title {
+  position: relative;
+  color: var(--cyber-green);
+  text-shadow: 0 0 8px var(--cyber-green);
+  letter-spacing: 2px;
+}
+
+.glitch-title::before,
+.glitch-title::after {
+  content: attr(data-text);
+  position: absolute;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.glitch-title::before {
+  color: #ff0040;
+  animation: glitchTop 0.3s infinite;
+}
+
+.glitch-title::after {
+  color: #00d4ff;
+  animation: glitchBottom 0.3s infinite;
+}
+
+@keyframes glitchTop {
+  0%   { clip-path: inset(0 0 80% 0); transform: translate(-2px, -1px); }
+  50%  { clip-path: inset(0 0 60% 0); transform: translate(2px, 1px); }
+  100% { clip-path: inset(0 0 80% 0); transform: translate(0, 0); }
+}
+
+@keyframes glitchBottom {
+  0%   { clip-path: inset(80% 0 0 0); transform: translate(2px, 1px); }
+  50%  { clip-path: inset(60% 0 0 0); transform: translate(-2px, -1px); }
+  100% { clip-path: inset(80% 0 0 0); transform: translate(0, 0); }
+}
+
+/* ---------------------------------------------------------------------------
+   Glow Text — text-shadow consistente (do original)
+   --------------------------------------------------------------------------- */
+
+.glow-text {
+  text-shadow: 0 0 8px var(--cyber-green);
+}
+
+.glow-text-strong {
+  text-shadow: 0 0 8px var(--cyber-green), 0 0 20px var(--cyber-green);
+}
+
+/* ---------------------------------------------------------------------------
+   Message Highlight — destaque pulsante para broadcasts (do original)
+   --------------------------------------------------------------------------- */
+
+@keyframes pulse {
+  0%   { opacity: 1; }
+  50%  { opacity: 0.72; }
+  100% { opacity: 1; }
+}
+
+.message-highlight {
+  padding: 14px;
+  border: 1px solid rgba(var(--cyber-rgb), 0.3);
+  text-shadow: 0 0 8px var(--cyber-green), 0 0 20px var(--cyber-green);
+  animation: pulse 1.6s infinite;
+  background: rgba(var(--cyber-rgb), 0.03);
+}
+
+/* ---------------------------------------------------------------------------
+   Terminal Button — estilo consistente
+   --------------------------------------------------------------------------- */
+
+.terminal-button {
+  background: var(--cyber-dark);
+  border: 1px solid rgba(var(--cyber-rgb), 0.7);
+  color: var(--cyber-green);
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.terminal-button:hover {
+  box-shadow: 0 0 10px var(--cyber-green);
+  background: #012313;
+}
+
+/* ---------------------------------------------------------------------------
+   Boot line fade-in
+   --------------------------------------------------------------------------- */
+
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
@@ -34,7 +218,10 @@ body {
   animation: fadeIn 0.3s ease-out both;
 }
 
-/* Screen shake */
+/* ---------------------------------------------------------------------------
+   Screen shake
+   --------------------------------------------------------------------------- */
+
 @keyframes screenShake {
   0%, 100% { transform: translate(0, 0); }
   25% { transform: translate(-2px, 1px); }
@@ -45,7 +232,10 @@ body {
   animation: screenShake 0.15s ease-in-out;
 }
 
-/* HUD terminal typing cursor */
+/* ---------------------------------------------------------------------------
+   HUD terminal typing cursor
+   --------------------------------------------------------------------------- */
+
 @keyframes blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
@@ -55,30 +245,37 @@ body {
   animation: blink 0.8s step-end infinite;
 }
 
-/* Glow pulse for broadcast messages */
+/* ---------------------------------------------------------------------------
+   Glow pulse for broadcast messages
+   --------------------------------------------------------------------------- */
+
 @keyframes glowPulse {
-  0%, 100% { text-shadow: 0 0 5px #00ff00; }
-  50% { text-shadow: 0 0 20px #00ff00, 0 0 40px #00ff00; }
+  0%, 100% { text-shadow: 0 0 5px var(--cyber-green); }
+  50% { text-shadow: 0 0 20px var(--cyber-green), 0 0 40px var(--cyber-green); }
 }
 .glow-pulse {
   animation: glowPulse 1.5s infinite;
 }
 
-/* Form inputs for CROMOS CRUD */
+/* ---------------------------------------------------------------------------
+   Form inputs — cyberpunk style
+   --------------------------------------------------------------------------- */
+
 .form-input {
   width: 100%;
   margin-top: 0.25rem;
   border-radius: 0.75rem;
-  border: 1px solid rgba(74, 222, 128, 0.2);
+  border: 1px solid rgba(var(--cyber-rgb), 0.2);
   background: rgba(0, 0, 0, 0.8);
   padding: 0.5rem 0.75rem;
   font-size: 0.8125rem;
-  color: rgba(220, 252, 231, 0.9);
+  color: rgba(var(--cyber-rgb), 0.9);
   outline: none;
   transition: border-color 0.15s;
+  font-family: Consolas, "Courier New", monospace;
 }
 .form-input:focus {
-  border-color: rgba(74, 222, 128, 0.6);
+  border-color: rgba(var(--cyber-rgb), 0.6);
 }
 .form-input:disabled {
   opacity: 0.4;
@@ -86,5 +283,13 @@ body {
 }
 .form-input option {
   background: #0a0a0a;
-  color: rgba(220, 252, 231, 0.9);
+  color: rgba(var(--cyber-rgb), 0.9);
+}
+
+/* ---------------------------------------------------------------------------
+   Progress bar glow (do original)
+   --------------------------------------------------------------------------- */
+
+.bar-glow {
+  box-shadow: 0 0 10px var(--cyber-green);
 }

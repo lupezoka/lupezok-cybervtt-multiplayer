@@ -99,10 +99,10 @@ export function HudView({
                 <div
                   key={`${event.time}-${event.title}-${i}`}
                   className={[
-                    "flex items-start gap-4 rounded-3xl border px-4 py-4",
+                    "flex items-start gap-4 rounded-3xl px-4 py-4",
                     i === 0
-                      ? "border-green-300/30 bg-black/60 shadow-[0_0_18px_rgba(0,255,0,0.12)]"
-                      : "border-green-500/12 bg-black/70",
+                      ? "message-highlight"
+                      : "border border-green-500/12 bg-black/70",
                   ].join(" ")}
                 >
                   <Pill tone={event.tone}>{event.time}</Pill>
@@ -112,7 +112,7 @@ export function HudView({
                     </p>
                     <p className={[
                       "mt-2 text-sm leading-6",
-                      i === 0 ? "glow-text text-green-50" : "text-green-100/74",
+                      i === 0 ? "glow-text-strong text-green-50" : "text-green-100/74",
                     ].join(" ")}>
                       {event.detail}
                     </p>
