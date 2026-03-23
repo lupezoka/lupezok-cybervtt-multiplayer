@@ -120,6 +120,7 @@ export function SheetView({
   onKnowledgeChange,
 }: Props) {
   const [healDmg, setHealDmg] = useState<Record<string, number>>({});
+  const [usedAbilities, setUsedAbilities] = useState<Record<string, boolean>>({});
   const [editingInfo, setEditingInfo] = useState(false);
   const [editingNotes, setEditingNotes] = useState(false);
   const [newNote, setNewNote] = useState("");
@@ -133,6 +134,9 @@ export function SheetView({
   
   const [isSkillsCollapsed, setIsSkillsCollapsed] = useState(false);
   const [isCromosCollapsed, setIsCromosCollapsed] = useState(false);
+  const [isReputationCollapsed, setIsReputationCollapsed] = useState(false);
+  const [isKnowledgeCollapsed, setIsKnowledgeCollapsed] = useState(false);
+  const [isInventoryCollapsed, setIsInventoryCollapsed] = useState(false);
 
   // Editable fields
   const [editCharacter, setEditCharacter] = useState(sheet.character);
@@ -169,6 +173,14 @@ export function SheetView({
       onResourceChange(key, -amount);
       setAmount(key, 0);
     }
+  };
+
+  const handleUseAbility = (abilityName: string, peCost: number) => {
+    onResourceChange("pe", -peCost);
+    setUsedAbilities((prev) => ({ ...prev, [abilityName]: true }));
+    setTimeout(() => {
+      setUsedAbilities((prev) => ({ ...prev, [abilityName]: false }));
+    }, 2000);
   };
 
   const handleInventoryAdd = (entry: CromosEntry) => {
@@ -393,36 +405,162 @@ export function SheetView({
 
           {/* Reputacao */}
           <div className="rounded-[28px] border border-green-500/15 bg-black/45 p-5">
-            <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
-              reputacao
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              {([
-                { key: "corp", label: "CORP" },
-                { key: "rua", label: "RUA" },
-                { key: "net", label: "NET" },
-                { key: "militar", label: "MILITAR" },
-              ] as const).map((rep) => (
-                <div
-                  key={rep.key}
-                  className="rounded-2xl border border-green-500/10 bg-black/60 px-4 py-2"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase tracking-[0.3em] text-green-300/60">
-                      {rep.label}
-                    </span>
-                    <span className="glow-text text-lg font-semibold text-green-50">
-                      {sheet.reputation[rep.key]}
-                    </span>
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
+                reputacao
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsReputationCollapsed(!isReputationCollapsed)}
+                className="flex h-5 w-5 items-center justify-center rounded-full border border-green-500/20 bg-black/40 text-[9px] text-green-300/60 transition hover:border-green-400/50 hover:text-green-200"
+                title={isReputationCollapsed ? "Expandir" : "Minimizar"}
+              >
+                {isReputationCollapsed ? "▼" : "▲"}
+              </button>
+            </div>
+            {!isReputationCollapsed && (
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                {([
+                  { key: "corp", label: "CORP" },
+                  { key: "rua", label: "RUA" },
+                  { key: "net", label: "NET" },
+                  { key: "militar", label: "MILITAR" },
+                ] as const).map((rep) => (
+                  <div
+                    key={rep.key}
+                    className="rounded-2xl border border-green-500/10 bg-black/60 px-4 py-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] uppercase tracking-[0.3em] text-green-300/60">
+                        {rep.label}
+                      </span>
+                      <span className="glow-text text-lg font-semibold text-green-50">
+                        {sheet.reputation[rep.key]}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex justify-end gap-2">
+                      <SmallButton label="-1" onClick={() => onReputationChange(rep.key, -1)} variant="danger" />
+                      <SmallButton label="+1" onClick={() => onReputationChange(rep.key, 1)} />
+                    </div>
                   </div>
-                  <div className="mt-2 flex justify-end gap-2">
-                    <SmallButton label="-1" onClick={() => onReputationChange(rep.key, -1)} variant="danger" />
-                    <SmallButton label="+1" onClick={() => onReputationChange(rep.key, 1)} />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Conhecimentos */}
+          {(() => {
+            const intValue = sheet.stats.find(s => s.key === "int")?.value || 0;
+            const maxKnowledge = 1 + Math.floor(intValue / 5);
+            const acquiredCount = sheet.knowledges.filter((k) => k.acquired).length;
+            const canAcquireMore = acquiredCount < maxKnowledge;
+
+            return (
+              <div className="rounded-[28px] border border-green-500/15 bg-black/45 p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
+                    conhecimentos
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full border border-green-500/20 bg-black/40 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-green-300/60">
+                      {acquiredCount}/{maxKnowledge}
+                    </span>
+                    {canAcquireMore && (
+                      <span className="rounded-full border border-amber-400/30 bg-amber-950/20 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-amber-300">
+                        + {maxKnowledge - acquiredCount} livre
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsKnowledgeCollapsed(!isKnowledgeCollapsed)}
+                      className="flex h-5 w-5 items-center justify-center rounded-full border border-green-500/20 bg-black/40 text-[9px] text-green-300/60 transition hover:border-green-400/50 hover:text-green-200"
+                      title={isKnowledgeCollapsed ? "Expandir" : "Minimizar"}
+                    >
+                      {isKnowledgeCollapsed ? "▼" : "▲"}
+                    </button>
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
+                {!isKnowledgeCollapsed && (
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    {sheet.knowledges.map((k) => (
+                      <button
+                        key={k.name}
+                        type="button"
+                        onClick={() => onKnowledgeChange(k.name, !k.acquired)}
+                        disabled={!k.acquired && !canAcquireMore}
+                        className={
+                          "rounded-xl border px-3 py-1.5 text-[10px] uppercase tracking-[0.15em] text-left truncate transition-colors " +
+                          (k.acquired
+                            ? "border-green-400/30 bg-green-950/30 text-green-200 hover:border-red-400/30 hover:bg-red-950/30"
+                            : ("border-green-500/8 bg-black/40 text-green-500/40 " + (canAcquireMore ? "hover:border-green-400/30 hover:bg-green-900/40 hover:text-green-300 cursor-pointer" : "opacity-50 cursor-not-allowed")))
+                        }
+                      >
+                        {k.acquired ? "+" : "-"} {k.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Stats with +/- */}
+          {(() => {
+            const budget = deriveTotalAttributeBudget(sheet.level);
+            const statSum = sheet.stats.reduce((sum, s) => sum + s.value, 0);
+            return (
+              <>
+                <div className="rounded-[28px] border border-green-500/15 bg-black/45 p-5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
+                      atributos
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full border border-green-500/20 bg-black/40 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-green-300/60">
+                        {statSum}/{budget}
+                      </span>
+                      {sheet.availableAttributePoints > 0 && (
+                        <span className="rounded-full border border-amber-400/30 bg-amber-950/20 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-amber-300">
+                          +{sheet.availableAttributePoints} pontos
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {sheet.stats.map((stat) => {
+                    const bonus = sumImplantBonus(sheet.cyberware, stat.key as BonusTargetKey);
+                    const effectiveValue = stat.value + bonus;
+                    return (
+                    <div
+                      key={stat.key}
+                      className="rounded-3xl border border-green-500/15 bg-black/55 p-4"
+                    >
+                      <div className="flex items-baseline justify-between">
+                        <p className="text-xs uppercase tracking-[0.35em] text-green-300/60">
+                          {stat.label}
+                        </p>
+                        <p className="glow-text text-xl font-semibold text-green-50">
+                          {stat.value} {bonus > 0 ? <span className="text-green-400/80">[+{bonus}]</span> : null}
+                        </p>
+                      </div>
+                      <div className="mt-4 h-2 rounded-full bg-green-950/80">
+                        <div
+                          className="h-2 rounded-full bg-green-300 shadow-[0_0_12px_rgba(0,255,0,0.55)]"
+                          style={{ width: `${Math.min(100, (effectiveValue / 50) * 100)}%` }}
+                        />
+                      </div>
+                      <div className="mt-3 flex justify-end gap-2">
+                        <SmallButton label="-1" onClick={() => onStatChange(stat.key, -1)} variant="danger" />
+                        <SmallButton label="+1" onClick={() => onStatChange(stat.key, 1)} disabled={sheet.availableAttributePoints <= 0} />
+                      </div>
+                    </div>
+                  );
+                  })}
+                </div>
+              </>
+            );
+          })()}
 
           {/* Resources grid */}
           <div className="rounded-[28px] border border-green-500/15 bg-black/45 p-5">
@@ -576,63 +714,6 @@ export function SheetView({
             </div>
           </div>
 
-          {/* Stats with +/- */}
-          {(() => {
-            const budget = deriveTotalAttributeBudget(sheet.level);
-            const statSum = sheet.stats.reduce((sum, s) => sum + s.value, 0);
-            return (
-              <>
-                <div className="rounded-[28px] border border-green-500/15 bg-black/45 p-5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
-                      atributos
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-full border border-green-500/20 bg-black/40 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-green-300/60">
-                        {statSum}/{budget}
-                      </span>
-                      {sheet.availableAttributePoints > 0 && (
-                        <span className="rounded-full border border-amber-400/30 bg-amber-950/20 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-amber-300">
-                          +{sheet.availableAttributePoints} pontos
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {sheet.stats.map((stat) => {
-                    const bonus = sumImplantBonus(sheet.cyberware, stat.key as BonusTargetKey);
-                    const effectiveValue = stat.value + bonus;
-                    return (
-                    <div
-                      key={stat.key}
-                      className="rounded-3xl border border-green-500/15 bg-black/55 p-4"
-                    >
-                      <div className="flex items-baseline justify-between">
-                        <p className="text-xs uppercase tracking-[0.35em] text-green-300/60">
-                          {stat.label}
-                        </p>
-                        <p className="glow-text text-xl font-semibold text-green-50">
-                          {stat.value} {bonus > 0 ? <span className="text-green-400/80">[+{bonus}]</span> : null}
-                        </p>
-                      </div>
-                      <div className="mt-4 h-2 rounded-full bg-green-950/80">
-                        <div
-                          className="h-2 rounded-full bg-green-300 shadow-[0_0_12px_rgba(0,255,0,0.55)]"
-                          style={{ width: `${Math.min(100, (effectiveValue / 50) * 100)}%` }}
-                        />
-                      </div>
-                      <div className="mt-3 flex justify-end gap-2">
-                        <SmallButton label="-1" onClick={() => onStatChange(stat.key, -1)} variant="danger" />
-                        <SmallButton label="+1" onClick={() => onStatChange(stat.key, 1)} disabled={sheet.availableAttributePoints <= 0} />
-                      </div>
-                    </div>
-                  );
-                  })}
-                </div>
-              </>
-            );
-          })()}
 
           {/* Reset */}
           {isMaster && (
@@ -960,51 +1041,7 @@ export function SheetView({
             );
           })()}
 
-          {/* Conhecimentos */}
-          {(() => {
-            const intValue = sheet.stats.find(s => s.key === "int")?.value || 0;
-            const maxKnowledge = 1 + Math.floor(intValue / 5);
-            const acquiredCount = sheet.knowledges.filter((k) => k.acquired).length;
-            const canAcquireMore = acquiredCount < maxKnowledge;
 
-            return (
-              <div className="rounded-[26px] border border-green-500/15 bg-black/45 p-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
-                    conhecimentos
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-full border border-green-500/20 bg-black/40 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-green-300/60">
-                      {acquiredCount}/{maxKnowledge}
-                    </span>
-                    {canAcquireMore && (
-                      <span className="rounded-full border border-amber-400/30 bg-amber-950/20 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-amber-300">
-                        + {maxKnowledge - acquiredCount} livre
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  {sheet.knowledges.map((k) => (
-                    <button
-                      key={k.name}
-                      type="button"
-                      onClick={() => onKnowledgeChange(k.name, !k.acquired)}
-                      disabled={!k.acquired && !canAcquireMore}
-                      className={
-                        "rounded-xl border px-3 py-1.5 text-[10px] uppercase tracking-[0.15em] text-left truncate transition-colors " +
-                        (k.acquired
-                          ? "border-green-400/30 bg-green-950/30 text-green-200 hover:border-red-400/30 hover:bg-red-950/30"
-                          : ("border-green-500/8 bg-black/40 text-green-500/40 " + (canAcquireMore ? "hover:border-green-400/30 hover:bg-green-900/40 hover:text-green-300 cursor-pointer" : "opacity-50 cursor-not-allowed")))
-                      }
-                    >
-                      {k.acquired ? "+" : "-"} {k.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
 
           {/* Inventario + Creditos */}
           {(() => {
@@ -1014,9 +1051,19 @@ export function SheetView({
             return (
               <div className="rounded-[26px] border border-green-500/15 bg-black/45 p-4">
                 <div className="flex items-center justify-between">
-                  <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
-                    inventario
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
+                      inventario
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setIsInventoryCollapsed(!isInventoryCollapsed)}
+                      className="flex h-5 w-5 items-center justify-center rounded-full border border-green-500/20 bg-black/40 text-[9px] text-green-300/60 transition hover:border-green-400/50 hover:text-green-200"
+                      title={isInventoryCollapsed ? "Expandir" : "Minimizar"}
+                    >
+                      {isInventoryCollapsed ? "▼" : "▲"}
+                    </button>
+                  </div>
                   <div className="flex items-center gap-3">
                     <span className="glow-text text-sm font-semibold text-amber-300">
                       ¢{sheet.credits.toLocaleString()}
@@ -1038,7 +1085,9 @@ export function SheetView({
                     </div>
                   </div>
                 </div>
-                <div className="mt-3 space-y-2">
+                {!isInventoryCollapsed && (
+                  <>
+                    <div className="mt-3 space-y-2">
                   {sheet.inventory.length === 0 && (
                     <p className="py-2 text-center text-[10px] text-green-500/40">
                       Nenhum item no inventario
@@ -1216,6 +1265,8 @@ export function SheetView({
                     </div>
                   </div>
                 )}
+                  </>
+                )}
               </div>
             );
           })()}
@@ -1232,7 +1283,7 @@ export function SheetView({
                   const canUse = ability.type === "passiva" || (peResource && peResource.current >= ability.peCost);
                   return (
                     <div
-                      key={ability.name}
+                      key={ability.id ?? ability.name}
                       className={`rounded-2xl border px-4 py-3 ${
                         canUse
                           ? "border-green-500/15 bg-black/60"
@@ -1259,6 +1310,20 @@ export function SheetView({
                       <p className="mt-1.5 text-[11px] leading-4 text-green-100/55">
                         {ability.description}
                       </p>
+                      {ability.type === "ativa" && (
+                        <div className="mt-2 flex items-center justify-end gap-3">
+                          {usedAbilities[ability.name] && (
+                            <span className="text-[10px] uppercase tracking-[0.2em] text-cyan-400 glow-text animate-pulse">
+                              &gt;&gt; PE DEDUZIDO
+                            </span>
+                          )}
+                          <SmallButton
+                            label={usedAbilities[ability.name] ? "✔ usado" : "usar"}
+                            onClick={() => handleUseAbility(ability.name, ability.peCost)}
+                            disabled={!canUse || usedAbilities[ability.name]}
+                          />
+                        </div>
+                      )}
                     </div>
                   );
                 })}

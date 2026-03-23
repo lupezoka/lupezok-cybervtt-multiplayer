@@ -6,8 +6,10 @@ import { Panel, Pill, ProgressMeter } from "@/components/cyber-ui";
 
 type Props = {
   sheet: PlayerSheet;
+  sheets: PlayerSheet[];
   hudEvents: HudEvent[];
   onBroadcastEvent: (title: string, detail: string) => void;
+  onSendHack: (handle: string, message: string) => void;
   onOpenSheet: () => void;
   onOpenDashboard: () => void;
   onLogout: () => void;
@@ -22,14 +24,20 @@ const quickActions = [
 
 export function HudView({
   sheet,
+  sheets,
   hudEvents,
   onBroadcastEvent,
+  onSendHack,
   onOpenSheet,
   onOpenDashboard,
   onLogout,
 }: Props) {
   const [msgTitle, setMsgTitle] = useState("");
   const [msgDetail, setMsgDetail] = useState("");
+
+  const [hackTarget, setHackTarget] = useState<string>("all");
+  const [hackMessage, setHackMessage] = useState<string>("");
+  const [hackSent, setHackSent] = useState(false);
 
   const sendMessage = () => {
     const title = msgTitle.trim() || "GM Broadcast";
@@ -39,6 +47,17 @@ export function HudView({
     setMsgTitle("");
     setMsgDetail("");
   };
+
+  const sendHack = () => {
+    if (!hackMessage.trim()) return;
+    onSendHack(hackTarget, hackMessage);
+    setHackSent(true);
+    setHackMessage("");
+    setTimeout(() => setHackSent(false), 3000);
+  };
+
+  // Only player sheets (exclude master)
+  const playerSheets = sheets.filter((s) => s.handle !== "mestre");
 
   return (
     <Panel kicker="LIVE" title="HUD do mestre" hint="Eventos e respostas da mesa">
@@ -59,7 +78,7 @@ export function HudView({
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_.88fr]">
         {/* Left: message input + event feed */}
         <div className="space-y-4">
-          {/* GM message input */}
+          {/* GM message broadcast */}
           <div className="rounded-[28px] border border-green-300/30 bg-black/55 p-5">
             <p className="text-[11px] uppercase tracking-[0.45em] text-green-300/60">
               broadcast message
@@ -89,6 +108,61 @@ export function HudView({
             </div>
           </div>
 
+          {/* Hack / Acesso Externo */}
+          <div className="rounded-[28px] border border-green-400/20 bg-black/55 p-5">
+            <div className="flex items-center gap-2 mb-1">
+              <p className="text-[11px] uppercase tracking-[0.45em] text-green-300/60">
+                acesso externo // hack
+              </p>
+              <span className="rounded-full border border-red-400/30 bg-red-950/20 px-2 py-0.5 text-[9px] uppercase tracking-[0.2em] text-red-300/80">
+                override
+              </span>
+            </div>
+            <p className="text-[10px] text-green-500/50 mb-4 leading-relaxed">
+              Injeta uma anomalia neural na interface do operador alvo. O player verá
+              um terminal de acesso externo com sua mensagem.
+            </p>
+            <div className="space-y-3">
+              <div>
+                <label className="text-[10px] uppercase tracking-[0.3em] text-green-300/55">
+                  Alvo
+                </label>
+                <select
+                  value={hackTarget}
+                  onChange={(e) => setHackTarget(e.target.value)}
+                  className="mt-1.5 block w-full rounded-lg border border-green-500/20 bg-black/60 px-3 py-2 text-sm text-green-100 outline-none focus:border-green-400 uppercase tracking-wide"
+                >
+                  <option value="all">BROADCAST GLOBAL — todos os players</option>
+                  {playerSheets.map((s) => (
+                    <option key={s.handle} value={s.handle}>
+                      {s.character} ({s.handle})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] uppercase tracking-[0.3em] text-green-300/55">
+                  Payload
+                </label>
+                <textarea
+                  value={hackMessage}
+                  onChange={(e) => setHackMessage(e.target.value)}
+                  placeholder=">> INSIRA O PAYLOAD DA MENSAGEM..."
+                  rows={3}
+                  className="mt-1.5 block w-full resize-none rounded-lg border border-green-500/20 bg-black/60 px-3 py-3 font-mono text-sm text-green-300 placeholder-green-500/30 outline-none focus:border-green-400 uppercase tracking-wider leading-relaxed"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={sendHack}
+                disabled={!hackMessage.trim()}
+                className="w-full rounded-full border border-red-400/30 bg-red-950/30 px-5 py-3 text-[11px] font-bold uppercase tracking-[0.35em] text-red-200 transition hover:border-red-400/60 hover:bg-red-950/50 disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                {hackSent ? "✔ OVERRIDE ENVIADO" : "EXECUTAR OVERRIDE"}
+              </button>
+            </div>
+          </div>
+
           {/* Event feed */}
           <div className="rounded-[28px] border border-green-300/20 bg-black/55 p-5">
             <p className="text-[11px] uppercase tracking-[0.45em] text-green-300/60">
@@ -108,16 +182,20 @@ export function HudView({
                   <div className="flex items-start gap-3">
                     <Pill tone={event.tone}>{event.time}</Pill>
                     <div className="flex-1">
-                      <p className={[
-                        "text-xs font-medium uppercase tracking-[0.18em]",
-                        i === 0 ? "glow-text text-green-50" : "text-green-100",
-                      ].join(" ")}>
+                      <p
+                        className={[
+                          "text-xs font-medium uppercase tracking-[0.18em]",
+                          i === 0 ? "glow-text text-green-50" : "text-green-100",
+                        ].join(" ")}
+                      >
                         {event.title}
                       </p>
-                      <p className={[
-                        "mt-2 text-sm leading-6",
-                        i === 0 ? "glow-text-strong text-green-50" : "text-green-100/70",
-                      ].join(" ")}>
+                      <p
+                        className={[
+                          "mt-2 text-sm leading-6",
+                          i === 0 ? "glow-text-strong text-green-50" : "text-green-100/70",
+                        ].join(" ")}
+                      >
                         {event.detail}
                       </p>
                     </div>

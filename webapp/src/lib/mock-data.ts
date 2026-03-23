@@ -1,4 +1,4 @@
-export type PortalView = "login" | "dashboard" | "sheet" | "hud" | "cromos";
+export type PortalView = "login" | "dashboard" | "sheet" | "hud" | "cromos" | "abilities" | "hack";
 
 export type Tone = "cyan" | "lime" | "magenta" | "amber";
 
@@ -121,6 +121,7 @@ export type InventoryItem = {
 };
 
 export type Ability = {
+  id: string;
   name: string;
   type: "passiva" | "ativa";
   peCost: number;
@@ -420,6 +421,21 @@ export const cromosDatabase: CromosEntry[] = [
 ];
 
 // ---------------------------------------------------------------------------
+// ABILITIES Database — catalogo de habilidades do Mestre
+// ---------------------------------------------------------------------------
+
+export const abilitiesDatabase: Ability[] = [
+  { id: "ab-1", name: "Reflexo de Rua", type: "passiva", peCost: 0, description: "Reage primeiro em emboscadas urbanas. +1 em iniciativa." },
+  { id: "ab-2", name: "Overdrive Neural", type: "ativa", peCost: 4, description: "Acelera processamento neural por 1 rodada. Dobra acoes." },
+  { id: "ab-3", name: "Sombra Urbana", type: "passiva", peCost: 0, description: "Bonus de camuflagem em ambientes urbanos noturnos." },
+  { id: "ab-4", name: "Flash Step", type: "ativa", peCost: 3, description: "Movimento instantaneo de ate 10m. Ignora ataques de oportunidade." },
+  { id: "ab-5", name: "Analise de Padroes", type: "passiva", peCost: 0, description: "Detecta anomalias em fluxos de dados automaticamente." },
+  { id: "ab-6", name: "Pulse Scan", type: "ativa", peCost: 5, description: "Varre todas as frequencias num raio de 50m. Revela dispositivos ocultos." },
+  { id: "ab-7", name: "Campo de Suporte", type: "passiva", peCost: 0, description: "Aliados adjacentes recebem +1 em defesa." },
+  { id: "ab-8", name: "Neon Burst", type: "ativa", peCost: 6, description: "Libera pulso eletromagnetico. Causa 2d6 de dano em area." },
+];
+
+// ---------------------------------------------------------------------------
 // Metrics & profiles
 // ---------------------------------------------------------------------------
 
@@ -571,8 +587,8 @@ export const playerSheets: PlayerSheet[] = [
     ],
     credits: 1000,
     abilities: [
-      { name: "Reflexo de Rua", type: "passiva", peCost: 0, description: "Reage primeiro em emboscadas urbanas. +1 em iniciativa." },
-      { name: "Overdrive Neural", type: "ativa", peCost: 4, description: "Acelera processamento neural por 1 rodada. Dobra acoes." },
+      { id: "ab-1", name: "Reflexo de Rua", type: "passiva", peCost: 0, description: "Reage primeiro em emboscadas urbanas. +1 em iniciativa." },
+      { id: "ab-2", name: "Overdrive Neural", type: "ativa", peCost: 4, description: "Acelera processamento neural por 1 rodada. Dobra acoes." },
     ],
     notes: [
       "Opera melhor quando a mesa precisa de acesso rapido.",
@@ -614,8 +630,8 @@ export const playerSheets: PlayerSheet[] = [
     ],
     credits: 800,
     abilities: [
-      { name: "Sombra Urbana", type: "passiva", peCost: 0, description: "Bonus de camuflagem em ambientes urbanos noturnos." },
-      { name: "Flash Step", type: "ativa", peCost: 3, description: "Movimento instantaneo de ate 10m. Ignora ataques de oportunidade." },
+      { id: "ab-3", name: "Sombra Urbana", type: "passiva", peCost: 0, description: "Bonus de camuflagem em ambientes urbanos noturnos." },
+      { id: "ab-4", name: "Flash Step", type: "ativa", peCost: 3, description: "Movimento instantaneo de ate 10m. Ignora ataques de oportunidade." },
     ],
     notes: [
       "Entra primeiro, sai sem barulho.",
@@ -656,8 +672,8 @@ export const playerSheets: PlayerSheet[] = [
     ],
     credits: 1500,
     abilities: [
-      { name: "Analise de Padroes", type: "passiva", peCost: 0, description: "Detecta anomalias em fluxos de dados automaticamente." },
-      { name: "Pulse Scan", type: "ativa", peCost: 5, description: "Varre todas as frequencias num raio de 50m. Revela dispositivos ocultos." },
+      { id: "ab-5", name: "Analise de Padroes", type: "passiva", peCost: 0, description: "Detecta anomalias em fluxos de dados automaticamente." },
+      { id: "ab-6", name: "Pulse Scan", type: "ativa", peCost: 5, description: "Varre todas as frequencias num raio de 50m. Revela dispositivos ocultos." },
     ],
     notes: [
       "Transforma ruido em leitura operacional.",
@@ -698,8 +714,8 @@ export const playerSheets: PlayerSheet[] = [
     ],
     credits: 600,
     abilities: [
-      { name: "Campo de Suporte", type: "passiva", peCost: 0, description: "Aliados adjacentes recebem +1 em defesa." },
-      { name: "Neon Burst", type: "ativa", peCost: 6, description: "Libera pulso eletromagnetico. Causa 2d6 de dano em area." },
+      { id: "ab-7", name: "Campo de Suporte", type: "passiva", peCost: 0, description: "Aliados adjacentes recebem +1 em defesa." },
+      { id: "ab-8", name: "Neon Burst", type: "ativa", peCost: 6, description: "Libera pulso eletromagnetico. Causa 2d6 de dano em area." },
     ],
     notes: [
       "Boa para apoiar o grupo e reagir a eventos do mestre.",

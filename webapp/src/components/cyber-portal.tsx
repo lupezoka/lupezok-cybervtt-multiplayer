@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
+  abilitiesDatabase,
   createDefaultProfile,
   createDefaultSheet,
   cromosDatabase,
@@ -35,6 +36,7 @@ import {
   type ResourceKey,
   type StatKey,
   type Tone,
+  type Ability,
 } from "@/lib/mock-data";
 
 import { CromosView } from "@/components/cromos-view";
@@ -42,6 +44,9 @@ import { DashboardView } from "@/components/dashboard-view";
 import { HudView } from "@/components/hud-view";
 import { LoginView } from "@/components/login-view";
 import { SheetView } from "@/components/sheet-view";
+import { AbilitiesView } from "@/components/abilities-view";
+import { HackOverlay } from "@/components/hack-overlay";
+import { HackTerminal } from "@/components/hack-terminal";
 
 const IMPLANT_TYPES = new Set(["optico", "protese", "armadura", "neural", "chip"]);
 
@@ -116,6 +121,7 @@ export function CyberPortal() {
   const [loginSecret, setLoginSecret] = useState("123"); // dont save plain pw
   const [activeHandle, setActiveHandle, activeHandleLoaded] = useStickyState<string | null>(null, "rpg_activeHandle");
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [activeHackMsg, setActiveHackMsg] = useState<string | null>(null);
 
   const [profiles, setProfiles, profilesLoaded] = useStickyState<LoginProfile[]>(
     initialProfiles.map((p) => ({ ...p })),
@@ -133,8 +139,9 @@ export function CyberPortal() {
   );
   const [hudEvents, setHudEvents, hudLoaded] = useStickyState<HudEvent[]>([...initialHudFeed], "rpg_hudEvents");
   const [cromosItems, setCromosItems, cromosLoaded] = useStickyState<CromosEntry[]>([...cromosDatabase], "rpg_cromosItems");
+  const [abilitiesItems, setAbilitiesItems, abilitiesLoaded] = useStickyState<Ability[]>([...abilitiesDatabase], "rpg_abilitiesItems");
 
-  const isLoaded = viewLoaded && selectedLoaded && loginHandleLoaded && activeHandleLoaded && profilesLoaded && sheetsLoaded && hudLoaded && cromosLoaded;
+  const isLoaded = viewLoaded && selectedLoaded && loginHandleLoaded && activeHandleLoaded && profilesLoaded && sheetsLoaded && hudLoaded && cromosLoaded && abilitiesLoaded;
   const [serverSynced, setServerSynced] = useState(false);
 
   useEffect(() => {
@@ -146,6 +153,7 @@ export function CyberPortal() {
           setProfiles(data.profiles);
           setHudEvents(data.hudEvents);
           setCromosItems(data.cromosItems);
+          if (data.abilitiesItems) setAbilitiesItems(data.abilitiesItems);
         }
       })
       .catch(() => console.log("Local sync API unavailable. Using localStorage."))
@@ -158,11 +166,11 @@ export function CyberPortal() {
       fetch('/api/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sheets, profiles, hudEvents, cromosItems })
+        body: JSON.stringify({ sheets, profiles, hudEvents, cromosItems, abilitiesItems })
       }).catch(() => {});
     }, 2000);
     return () => clearTimeout(timer);
-  }, [sheets, profiles, hudEvents, cromosItems, isLoaded, serverSynced]);
+  }, [sheets, profiles, hudEvents, cromosItems, abilitiesItems, isLoaded, serverSynced]);
 
   // --- Cross-tab sync via BroadcastChannel ---
   const channelRef = useRef<BroadcastChannel | null>(null);
@@ -179,6 +187,7 @@ export function CyberPortal() {
           setProfiles(msg.data.profiles);
           setHudEvents(msg.data.hudEvents);
           setCromosItems(msg.data.cromosItems);
+          if (msg.data.abilitiesItems) setAbilitiesItems(msg.data.abilitiesItems);
           break;
         case "broadcast-event":
           setHudEvents((prev) => [msg.event as HudEvent, ...prev]);
@@ -386,6 +395,52 @@ export function CyberPortal() {
         case "cromos-delete":
           setCromosItems((prev) => prev.filter((i) => i.trackingCode !== msg.trackingCode));
           break;
+        case "ability-create":
+          setAbilitiesItems((prev) => [...prev, msg.ability as Ability]);
+          break;
+        case "ability-update":
+          setAbilitiesItems((prev) =>
+            prev.map((a) => (a.id === msg.id ? (msg.ability as Ability) : a)),
+          );
+          break;
+        case "ability-delete":
+          setAbilitiesItems((prev) => prev.filter((a) => a.id !== msg.id));
+          break;
+        case "ability-assign":
+          setSheets((prev) =>
+            prev.map((s) => {
+              if (s.handle !== msg.handle) return s;
+              const ab = msg.ability as Ability;
+              if (s.abilities.some(a => a.id === ab.id)) return s;
+              return { ...s, abilities: [...s.abilities, ab] };
+            })
+          );
+          break;
+        case "ability-remove":
+          setSheets((prev) =>
+            prev.map((s) => {
+              if (s.handle !== msg.handle) return s;
+              return { ...s, abilities: s.abilities.filter(a => a.id !== msg.id) };
+            })
+          );
+          break;
+        case "trigger-hack": {
+          const target = msg.targetHandle as string;
+          const currentActive = window.localStorage.getItem("rpg_activeHandle")?.replace(/"/g, "") || null;
+          const currentRole = window.localStorage.getItem("rpg_profiles");
+          // Don't show hack overlay to the master
+          let isMasterTab = false;
+          if (currentActive && currentRole) {
+            try {
+              const profiles = JSON.parse(currentRole);
+              isMasterTab = profiles.find((p: {handle: string; role: string}) => p.handle === currentActive)?.role === "master";
+            } catch {}
+          }
+          if (!isMasterTab && (target === "all" || target === currentActive)) {
+            setActiveHackMsg(msg.message as string);
+          }
+          break;
+        }
       }
     };
 
@@ -574,7 +629,7 @@ export function CyberPortal() {
   );
 
   const handleExportBackup = useCallback(() => {
-    const data = { sheets, profiles, hudEvents, cromosItems };
+    const data = { sheets, profiles, hudEvents, cromosItems, abilitiesItems };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -582,7 +637,7 @@ export function CyberPortal() {
     a.download = `neural_link_backup_${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [sheets, profiles, hudEvents, cromosItems]);
+  }, [sheets, profiles, hudEvents, cromosItems, abilitiesItems]);
 
   const handleImportBackup = useCallback((jsonString: string) => {
     try {
@@ -592,6 +647,7 @@ export function CyberPortal() {
         setProfiles(data.profiles);
         setHudEvents(data.hudEvents);
         setCromosItems(data.cromosItems);
+        if (data.abilitiesItems) setAbilitiesItems(data.abilitiesItems);
         broadcast({ type: "full-sync", data });
         alert("Backup carregado com sucesso!");
       } else {
@@ -816,11 +872,72 @@ export function CyberPortal() {
     broadcast({ type: "broadcast-event", event });
   }, [broadcast]);
 
+  const onAbilityCreate = useCallback(
+    (ability: Ability) => {
+      setAbilitiesItems((prev) => [...prev, ability]);
+      broadcast({ type: "ability-create", ability });
+    },
+    [broadcast],
+  );
+
+  const onAbilityUpdate = useCallback(
+    (id: string, ability: Ability) => {
+      setAbilitiesItems((prev) => prev.map((a) => (a.id === id ? ability : a)));
+      broadcast({ type: "ability-update", id, ability });
+    },
+    [broadcast],
+  );
+
+  const onAbilityDelete = useCallback(
+    (id: string) => {
+      setAbilitiesItems((prev) => prev.filter((a) => a.id !== id));
+      broadcast({ type: "ability-delete", id });
+    },
+    [broadcast],
+  );
+
+  const onAbilityAssign = useCallback(
+    (handle: string, abilityId: string) => {
+      const ability = abilitiesItems.find(a => a.id === abilityId);
+      if (!ability) return;
+
+      setSheets((prev) => prev.map(s => {
+        if (s.handle !== handle) return s;
+        if (s.abilities.some(a => a.id === abilityId)) return s;
+        return { ...s, abilities: [...s.abilities, ability] };
+      }));
+      broadcast({ type: "ability-assign", handle, ability });
+    },
+    [abilitiesItems, broadcast],
+  );
+
+  const onAbilityRemove = useCallback(
+    (handle: string, abilityId: string) => {
+      setSheets((prev) => prev.map(s => {
+        if (s.handle !== handle) return s;
+        return { ...s, abilities: s.abilities.filter(a => a.id !== abilityId) };
+      }));
+      broadcast({ type: "ability-remove", handle, id: abilityId });
+    },
+    [broadcast],
+  );
+
   const screenGlitchRef = useScreenGlitch();
 
   const shellClass = isAuthenticated
     ? "mx-auto flex min-h-dvh max-w-7xl flex-col gap-4 px-4 py-5 sm:px-6 lg:px-8"
     : "mx-auto flex min-h-dvh max-w-4xl items-center px-4 py-5 sm:px-6 lg:px-8";
+
+  const onSendHack = useCallback(
+    (targetHandle: string, message: string) => {
+      broadcast({ type: "trigger-hack", targetHandle, message });
+      // Master never sees the overlay — only players do
+      if (!isMaster && (targetHandle === "all" || targetHandle === selectedHandle)) {
+        setActiveHackMsg(message);
+      }
+    },
+    [broadcast, isMaster, selectedHandle],
+  );
 
   if (!isLoaded) return null;
 
@@ -828,6 +945,14 @@ export function CyberPortal() {
     <div ref={screenGlitchRef} className="screen-grid flicker relative min-h-dvh overflow-hidden">
       {/* Scanline horizontal overlay */}
       <div className="scanline-overlay" />
+
+      {/* GM Hack Overlay — covers entire screen when triggered */}
+      {activeHackMsg && (
+        <HackOverlay
+          message={activeHackMsg}
+          onClose={() => setActiveHackMsg(null)}
+        />
+      )}
 
       {/* Ambient glow blobs */}
       <div className="absolute inset-0 opacity-90 pointer-events-none">
@@ -876,11 +1001,13 @@ export function CyberPortal() {
                   <NavButton active={view === "sheet"} label="SHEET" hint="player panel" onClick={() => setView("sheet")} />
                   <NavButton active={view === "hud"} label="HUD" hint="event stream" onClick={() => setView("hud")} />
                   <NavButton active={view === "cromos"} label="CROMOS" hint="catalogo" onClick={() => setView("cromos")} />
+                  <NavButton active={view === "abilities"} label="SKILLS" hint="habilidades" onClick={() => setView("abilities")} />
                 </>
               ) : (
                 <>
                   <NavButton active={view === "sheet"} label="SHEET" hint={selectedSheet?.character ?? ""} onClick={() => setView("sheet")} />
                   <NavButton active={view === "cromos"} label="CROMOS" hint="catalogo" onClick={() => setView("cromos")} />
+                  <NavButton active={view === "hack"} label="HACK" hint="terminal" onClick={() => setView("hack")} />
                 </>
               )}
             </nav>
@@ -898,6 +1025,7 @@ export function CyberPortal() {
                   onPlayerDelete={onPlayerDelete}
                   onExportBackup={handleExportBackup}
                   onImportBackup={handleImportBackup}
+                  onSendHack={onSendHack}
                 />
               ) : null}
 
@@ -927,7 +1055,9 @@ export function CyberPortal() {
               {isMaster && view === "hud" ? (
                 <HudView
                   hudEvents={hudEvents}
+                  sheets={sheets}
                   onBroadcastEvent={onBroadcastEvent}
+                  onSendHack={onSendHack}
                   onLogout={logout}
                   onOpenDashboard={() => setView("dashboard")}
                   onOpenSheet={() => setView("sheet")}
@@ -952,6 +1082,23 @@ export function CyberPortal() {
                   />
                 )
               ) : null}
+
+              {isMaster && view === "abilities" ? (
+                <AbilitiesView
+                  items={abilitiesItems}
+                  sheets={sheets}
+                  onBack={() => setView("dashboard")}
+                  onCreate={onAbilityCreate}
+                  onUpdate={onAbilityUpdate}
+                  onDelete={onAbilityDelete}
+                  onAssign={onAbilityAssign}
+                  onRemove={onAbilityRemove}
+                />
+              ) : null}
+              {!isMaster && view === "hack" && selectedSheet ? (
+                <HackTerminal sheet={selectedSheet} onBroadcastEvent={onBroadcastEvent} />
+              ) : null}
+
             </main>
           </>
         )}

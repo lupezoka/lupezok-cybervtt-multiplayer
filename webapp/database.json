@@ -19,7 +19,7 @@
         {
           "key": "vida",
           "label": "Vida",
-          "current": 38,
+          "current": 42,
           "max": 38
         },
         {
@@ -31,7 +31,7 @@
         {
           "key": "pe",
           "label": "Energia (PE)",
-          "current": 12,
+          "current": 8,
           "max": 12
         },
         {
@@ -43,13 +43,13 @@
         {
           "key": "pd",
           "label": "Defesa (PD)",
-          "current": 14,
-          "max": 14
+          "current": 11,
+          "max": 11
         },
         {
           "key": "cn",
           "label": "Cap. Neural",
-          "current": 1,
+          "current": 11,
           "max": 60
         }
       ],
@@ -282,17 +282,6 @@
           "bonusType": "pc",
           "bonusValue": 2,
           "classification": "COMERCIAL"
-        },
-        {
-          "trackingCode": "armour.s1",
-          "type": "armadura",
-          "cnCost": 10,
-          "name": "Reactive.Layer v1",
-          "manufacturer": "Nacional.Militec",
-          "description": "Armadura reativa que endurece no impacto. Tecnologia classificada.",
-          "bonusType": "pd",
-          "bonusValue": 3,
-          "classification": "SECRETO"
         }
       ],
       "inventory": [
@@ -331,6 +320,15 @@
           "description": "Camadas sinteticas de protecao. +1 PD.",
           "quantity": 1,
           "classification": "COMERCIAL"
+        },
+        {
+          "trackingCode": "armour.s1",
+          "value": 25000,
+          "name": "Reactive.Layer v1",
+          "manufacturer": "Nacional.Militec",
+          "description": "Armadura reativa que endurece no impacto. Tecnologia classificada.",
+          "classification": "SECRETO",
+          "quantity": 1
         }
       ],
       "credits": 1000,
@@ -342,6 +340,20 @@
           "description": "Reage primeiro em emboscadas urbanas. +1 em iniciativa."
         },
         {
+          "name": "Overdrive Neural",
+          "type": "ativa",
+          "peCost": 4,
+          "description": "Acelera processamento neural por 1 rodada. Dobra acoes."
+        },
+        {
+          "id": "ab-1",
+          "name": "Reflexo de Rua",
+          "type": "passiva",
+          "peCost": 0,
+          "description": "Reage primeiro em emboscadas urbanas. +1 em iniciativa."
+        },
+        {
+          "id": "ab-2",
           "name": "Overdrive Neural",
           "type": "ativa",
           "peCost": 4,
@@ -1283,6 +1295,18 @@
   ],
   "hudEvents": [
     {
+      "time": "16:01",
+      "title": "SUCESSO NO HACKING",
+      "detail": "O operador PACHECO // GHOSTLINE (pacheco) assumiu o controle de um terminal (DIFICIL).",
+      "tone": "amber"
+    },
+    {
+      "time": "15:37",
+      "title": "Teste",
+      "detail": "Lvl UP",
+      "tone": "lime"
+    },
+    {
       "time": "00:12",
       "title": "Firewall mimic online",
       "detail": "Trava de acesso simulada pronta para o mestre disparar.",
@@ -1853,6 +1877,64 @@
       "classification": "COMERCIAL",
       "price": 10000,
       "serial": "NL-2084-411F"
+    }
+  ],
+  "abilitiesItems": [
+    {
+      "id": "ab-1",
+      "name": "Reflexo de Rua",
+      "type": "passiva",
+      "peCost": 0,
+      "description": "Reage primeiro em emboscadas urbanas. +1 em iniciativa."
+    },
+    {
+      "id": "ab-2",
+      "name": "Overdrive Neural",
+      "type": "ativa",
+      "peCost": 4,
+      "description": "Acelera processamento neural por 1 rodada. Dobra acoes."
+    },
+    {
+      "id": "ab-3",
+      "name": "Sombra Urbana",
+      "type": "passiva",
+      "peCost": 0,
+      "description": "Bonus de camuflagem em ambientes urbanos noturnos."
+    },
+    {
+      "id": "ab-4",
+      "name": "Flash Step",
+      "type": "ativa",
+      "peCost": 3,
+      "description": "Movimento instantaneo de ate 10m. Ignora ataques de oportunidade."
+    },
+    {
+      "id": "ab-5",
+      "name": "Analise de Padroes",
+      "type": "passiva",
+      "peCost": 0,
+      "description": "Detecta anomalias em fluxos de dados automaticamente."
+    },
+    {
+      "id": "ab-6",
+      "name": "Pulse Scan",
+      "type": "ativa",
+      "peCost": 5,
+      "description": "Varre todas as frequencias num raio de 50m. Revela dispositivos ocultos."
+    },
+    {
+      "id": "ab-7",
+      "name": "Campo de Suporte",
+      "type": "passiva",
+      "peCost": 0,
+      "description": "Aliados adjacentes recebem +1 em defesa."
+    },
+    {
+      "id": "ab-8",
+      "name": "Neon Burst",
+      "type": "ativa",
+      "peCost": 6,
+      "description": "Libera pulso eletromagnetico. Causa 2d6 de dano em area."
     }
   ]
 }
