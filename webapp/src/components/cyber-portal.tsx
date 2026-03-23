@@ -101,7 +101,10 @@ function getNewResources(oldResources: GameResource[], vit: number, agi: number,
     const newDerivation = derived.find(d => d.key === oldR.key);
     if (!newDerivation) return oldR;
     const maxDiff = newDerivation.max - oldR.max;
-    const newCurrent = oldR.key === 'cn' ? newDerivation.current : Math.max(0, Math.min(newDerivation.max, oldR.current + maxDiff));
+    const bonus = Math.max(0, oldR.current - oldR.max);
+    const oldBaseCurrent = Math.min(oldR.max, oldR.current);
+    const newBaseCurrent = Math.max(0, Math.min(newDerivation.max, oldBaseCurrent + maxDiff));
+    const newCurrent = oldR.key === 'cn' ? newDerivation.current : newBaseCurrent + bonus;
     return { ...oldR, max: newDerivation.max, current: newCurrent };
   });
 }
@@ -132,6 +135,34 @@ export function CyberPortal() {
   const [cromosItems, setCromosItems, cromosLoaded] = useStickyState<CromosEntry[]>([...cromosDatabase], "rpg_cromosItems");
 
   const isLoaded = viewLoaded && selectedLoaded && loginHandleLoaded && activeHandleLoaded && profilesLoaded && sheetsLoaded && hudLoaded && cromosLoaded;
+  const [serverSynced, setServerSynced] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/sync')
+      .then(r => r.json())
+      .then(data => {
+        if (!data.empty && !data.error && data.sheets && data.profiles) {
+          setSheets(data.sheets);
+          setProfiles(data.profiles);
+          setHudEvents(data.hudEvents);
+          setCromosItems(data.cromosItems);
+        }
+      })
+      .catch(() => console.log("Local sync API unavailable. Using localStorage."))
+      .finally(() => setServerSynced(true));
+  }, [setSheets, setProfiles, setHudEvents, setCromosItems]);
+
+  useEffect(() => {
+    if (!isLoaded || !serverSynced) return;
+    const timer = setTimeout(() => {
+      fetch('/api/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sheets, profiles, hudEvents, cromosItems })
+      }).catch(() => {});
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [sheets, profiles, hudEvents, cromosItems, isLoaded, serverSynced]);
 
   // --- Cross-tab sync via BroadcastChannel ---
   const channelRef = useRef<BroadcastChannel | null>(null);
@@ -143,6 +174,12 @@ export function CyberPortal() {
     channel.onmessage = (event: MessageEvent) => {
       const msg = event.data;
       switch (msg.type) {
+        case "full-sync":
+          setSheets(msg.data.sheets);
+          setProfiles(msg.data.profiles);
+          setHudEvents(msg.data.hudEvents);
+          setCromosItems(msg.data.cromosItems);
+          break;
         case "broadcast-event":
           setHudEvents((prev) => [msg.event as HudEvent, ...prev]);
           break;
@@ -182,11 +219,12 @@ export function CyberPortal() {
               if (s.handle !== msg.handle) return s;
               return {
                 ...s,
-                resources: s.resources.map((r) =>
-                  r.key === msg.resource
-                    ? { ...r, current: Math.max(0, Math.min(r.max, r.current + msg.delta)) }
-                    : r,
-                ),
+                resources: s.resources.map((r) => {
+                  const newCurrent = msg.allowOverflow ? r.current + (msg.delta as number) : Math.min(Math.max(r.max, r.current), r.current + (msg.delta as number));
+                  return r.key === msg.resource
+                    ? { ...r, current: Math.max(0, newCurrent) }
+                    : r;
+                }),
               };
             }),
           );
@@ -198,6 +236,17 @@ export function CyberPortal() {
                 ? { ...s, stats: s.stats.map((stat) => ({ ...stat, value: 1 })) }
                 : s,
             ),
+          );
+          break;
+        case "knowledge-change":
+          setSheets((prev) =>
+            prev.map((s) => {
+              if (s.handle !== msg.handle) return s;
+              const newKnowledges = s.knowledges.map((k) =>
+                k.name === msg.knowledgeName ? { ...k, acquired: msg.acquired as boolean } : k,
+              );
+              return { ...s, knowledges: newKnowledges };
+            }),
           );
           break;
         case "skill-change":
@@ -257,9 +306,21 @@ export function CyberPortal() {
               const vit = s.stats.find((st) => st.key === "vit")?.value ?? 0;
               const agi = s.stats.find((st) => st.key === "agi")?.value ?? 0;
               const int = s.stats.find((st) => st.key === "int")?.value ?? 0;
+
+              const newInventory = [...s.inventory];
+              const invIndex = newInventory.findIndex(i => i.trackingCode === tc);
+              if (invIndex >= 0) {
+                if (newInventory[invIndex].quantity > 1) {
+                  newInventory[invIndex] = { ...newInventory[invIndex], quantity: newInventory[invIndex].quantity - 1 };
+                } else {
+                  newInventory.splice(invIndex, 1);
+                }
+              }
+
               return {
                 ...s,
                 cyberware: newCyberware,
+                inventory: newInventory,
                 resources: getNewResources(s.resources, vit, agi, int, s.level, newCyberware),
               };
             }),
@@ -275,9 +336,22 @@ export function CyberPortal() {
               const vit = s.stats.find((st) => st.key === "vit")?.value ?? 0;
               const agi = s.stats.find((st) => st.key === "agi")?.value ?? 0;
               const int = s.stats.find((st) => st.key === "int")?.value ?? 0;
+
+              const newInventory = [...s.inventory];
+              const returnedItem = msg.returnedItem as any;
+              if (returnedItem) {
+                const invIndex = newInventory.findIndex(i => i.trackingCode === returnedItem.trackingCode);
+                if (invIndex >= 0) {
+                  newInventory[invIndex] = { ...newInventory[invIndex], quantity: newInventory[invIndex].quantity + 1 };
+                } else {
+                  newInventory.push(returnedItem);
+                }
+              }
+
               return {
                 ...s,
                 cyberware: newCyberware,
+                inventory: newInventory,
                 resources: getNewResources(s.resources, vit, agi, int, s.level, newCyberware),
               };
             }),
@@ -400,16 +474,17 @@ export function CyberPortal() {
   );
 
   const onResourceChange = useCallback(
-    (handle: string, resource: ResourceKey, delta: number) => {
+    (handle: string, resource: ResourceKey, delta: number, allowOverflow: boolean = false) => {
       updateSheet(handle, (sheet) => ({
         ...sheet,
-        resources: sheet.resources.map((r) =>
-          r.key === resource
-            ? { ...r, current: Math.max(0, Math.min(r.max, r.current + delta)) }
-            : r,
-        ),
+        resources: sheet.resources.map((r) => {
+          const newCurrent = allowOverflow ? r.current + delta : Math.min(Math.max(r.max, r.current), r.current + delta);
+          return r.key === resource
+            ? { ...r, current: Math.max(0, newCurrent) }
+            : r;
+        }),
       }));
-      broadcast({ type: "resource-change", handle, resource, delta });
+      broadcast({ type: "resource-change", handle, resource, delta, allowOverflow });
     },
     [updateSheet, broadcast],
   );
@@ -459,6 +534,29 @@ export function CyberPortal() {
     [updateSheet, broadcast],
   );
 
+  // --- Knowledge mutations ---
+
+  const onKnowledgeChange = useCallback(
+    (handle: string, knowledgeName: string, acquired: boolean) => {
+      updateSheet(handle, (sheet) => {
+        const intValue = sheet.stats.find(s => s.key === "int")?.value || 0;
+        const maxSlots = 1 + Math.floor(intValue / 5);
+        const currentCount = sheet.knowledges.filter((k) => k.acquired).length;
+
+        if (acquired && currentCount >= maxSlots) {
+            return sheet; // Cannot acquire more
+        }
+
+        const newKnowledges = sheet.knowledges.map((k) =>
+          k.name === knowledgeName ? { ...k, acquired } : k,
+        );
+        return { ...sheet, knowledges: newKnowledges };
+      });
+      broadcast({ type: "knowledge-change", handle, knowledgeName, acquired });
+    },
+    [updateSheet, broadcast],
+  );
+
   // --- Reputation mutations ---
 
   const onReputationChange = useCallback(
@@ -475,6 +573,35 @@ export function CyberPortal() {
     [updateSheet, broadcast],
   );
 
+  const handleExportBackup = useCallback(() => {
+    const data = { sheets, profiles, hudEvents, cromosItems };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `neural_link_backup_${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [sheets, profiles, hudEvents, cromosItems]);
+
+  const handleImportBackup = useCallback((jsonString: string) => {
+    try {
+      const data = JSON.parse(jsonString);
+      if (data.sheets && data.profiles && data.hudEvents && data.cromosItems) {
+        setSheets(data.sheets);
+        setProfiles(data.profiles);
+        setHudEvents(data.hudEvents);
+        setCromosItems(data.cromosItems);
+        broadcast({ type: "full-sync", data });
+        alert("Backup carregado com sucesso!");
+      } else {
+        alert("Arquivo de backup inválido.");
+      }
+    } catch (e) {
+      alert("Erro ao ler o arquivo de backup.");
+    }
+  }, [setSheets, setProfiles, setHudEvents, setCromosItems, broadcast]);
+
   // --- Cyberware install/remove ---
 
   const onCyberwareInstall = useCallback(
@@ -483,6 +610,9 @@ export function CyberPortal() {
       if (!entry || !IMPLANT_TYPES.has(entry.type)) return;
 
       updateSheet(handle, (sheet) => {
+        const invIndex = sheet.inventory.findIndex(i => i.trackingCode === trackingCode);
+        if (invIndex === -1) return sheet; // Must be in inventory
+
         // Already installed?
         if (sheet.cyberware.some((c) => c.trackingCode === trackingCode)) return sheet;
 
@@ -503,6 +633,15 @@ export function CyberPortal() {
         };
 
         const newCyberware = [...sheet.cyberware, implant];
+        const newInventory = [...sheet.inventory];
+        const invItem = newInventory[invIndex];
+        
+        if (invItem.quantity > 1) {
+          newInventory[invIndex] = { ...invItem, quantity: invItem.quantity - 1 };
+        } else {
+          newInventory.splice(invIndex, 1);
+        }
+
         const vit = sheet.stats.find((s) => s.key === "vit")?.value ?? 0;
         const agi = sheet.stats.find((s) => s.key === "agi")?.value ?? 0;
         const int = sheet.stats.find((s) => s.key === "int")?.value ?? 0;
@@ -510,6 +649,7 @@ export function CyberPortal() {
         return {
           ...sheet,
           cyberware: newCyberware,
+          inventory: newInventory,
           resources: getNewResources(sheet.resources, vit, agi, int, sheet.level, newCyberware),
         };
       });
@@ -536,9 +676,37 @@ export function CyberPortal() {
 
   const onCyberwareRemove = useCallback(
     (handle: string, trackingCode: string) => {
+      let returnedItem: any = null;
+
       updateSheet(handle, (sheet) => {
+        const targetImplant = sheet.cyberware.find((c) => c.trackingCode === trackingCode);
+        if (!targetImplant) return sheet;
+
         const newCyberware = sheet.cyberware.filter((c) => c.trackingCode !== trackingCode);
-        if (newCyberware.length === sheet.cyberware.length) return sheet;
+        
+        // Rebuild inventory item from cromos entry
+        const entry = cromosItems.find((c) => c.trackingCode === trackingCode);
+        if (entry) {
+          returnedItem = {
+            trackingCode: entry.trackingCode,
+            value: entry.price,
+            name: entry.name,
+            manufacturer: entry.manufacturer,
+            description: entry.description,
+            classification: entry.classification,
+            quantity: 1
+          };
+        }
+
+        const newInventory = [...sheet.inventory];
+        if (returnedItem) {
+          const invIndex = newInventory.findIndex(i => i.trackingCode === returnedItem.trackingCode);
+          if (invIndex >= 0) {
+            newInventory[invIndex] = { ...newInventory[invIndex], quantity: newInventory[invIndex].quantity + 1 };
+          } else {
+            newInventory.push(returnedItem);
+          }
+        }
 
         const vit = sheet.stats.find((s) => s.key === "vit")?.value ?? 0;
         const agi = sheet.stats.find((s) => s.key === "agi")?.value ?? 0;
@@ -547,12 +715,13 @@ export function CyberPortal() {
         return {
           ...sheet,
           cyberware: newCyberware,
+          inventory: newInventory,
           resources: getNewResources(sheet.resources, vit, agi, int, sheet.level, newCyberware),
         };
       });
-      broadcast({ type: "cyberware-remove", handle, trackingCode });
+      broadcast({ type: "cyberware-remove", handle, trackingCode, returnedItem });
     },
-    [updateSheet, broadcast],
+    [updateSheet, broadcast, cromosItems],
   );
 
   // --- Sheet field update (for player self-edit and master edit) ---
@@ -727,6 +896,8 @@ export function CyberPortal() {
                   }}
                   onPlayerCreate={onPlayerCreate}
                   onPlayerDelete={onPlayerDelete}
+                  onExportBackup={handleExportBackup}
+                  onImportBackup={handleImportBackup}
                 />
               ) : null}
 
@@ -740,10 +911,11 @@ export function CyberPortal() {
                   onLogout={logout}
                   onOpenHud={() => setView("hud")}
                   onOpenCromos={() => setView("cromos")}
-                  onResourceChange={(resource, delta) => onResourceChange(selectedHandle, resource, delta)}
+                  onResourceChange={(resource: ResourceKey, delta: number, allowOverflow?: boolean) => onResourceChange(selectedHandle, resource, delta, allowOverflow)}
                   onResetStats={() => onResetStats(selectedHandle)}
                   onStatChange={(key, delta) => onStatChange(selectedHandle, key, delta)}
                   onSkillChange={(skillName, delta) => onSkillChange(selectedHandle, skillName, delta)}
+                  onKnowledgeChange={(knowledgeName, acquired) => onKnowledgeChange(selectedHandle, knowledgeName, acquired)}
                   onReputationChange={(key, delta) => onReputationChange(selectedHandle, key, delta)}
                   onCyberwareInstall={(trackingCode) => onCyberwareInstall(selectedHandle, trackingCode)}
                   onCyberwareRemove={(trackingCode) => onCyberwareRemove(selectedHandle, trackingCode)}

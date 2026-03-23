@@ -387,11 +387,11 @@ function CromosForm({
 
         {/* Bonus */}
         <FormField label="Bonus">
-          <div className="flex gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <select
               value={entry.bonusType ?? ""}
               onChange={(e) => set("bonusType", (e.target.value || null) as BonusTargetKey | null)}
-              className="form-input flex-1"
+              className="form-input w-full truncate"
             >
               <option value="">Nenhum</option>
               {BONUS_TARGETS.map((t) => (
@@ -402,7 +402,7 @@ function CromosForm({
               type="number"
               value={entry.bonusValue}
               onChange={(e) => set("bonusValue", parseInt(e.target.value) || 0)}
-              className="form-input w-20 text-center"
+              className="form-input w-full text-center"
               placeholder="+2"
               disabled={!entry.bonusType}
             />

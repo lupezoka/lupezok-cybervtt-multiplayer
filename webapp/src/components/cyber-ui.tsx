@@ -160,6 +160,8 @@ export function ProgressMeter({
   max: number;
   tone: Tone;
 }>) {
+  const baseValue = Math.min(value, max);
+  const bonus = Math.max(0, value - max);
   const percent = Math.min(100, Math.max(0, (value / max) * 100));
   const fill =
     tone === "cyan"
@@ -177,8 +179,8 @@ export function ProgressMeter({
           {label}
         </p>
         <p className="glow-text text-lg font-semibold text-lime-50">
-          {value}
-          <span className="text-sm text-lime-400/60">/{max}</span>
+          {baseValue} {bonus > 0 ? <span className="text-lime-400/80">[+{bonus}]</span> : null}
+          <span className="text-sm text-lime-400/60 ml-1">/{max}</span>
         </p>
       </div>
       <div className="mt-4 h-2 rounded-full bg-[rgba(0,255,0,0.12)]">

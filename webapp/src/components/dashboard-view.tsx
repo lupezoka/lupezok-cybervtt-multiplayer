@@ -10,6 +10,8 @@ type Props = {
   onLogout: () => void;
   onPlayerCreate: (handle: string, password: string, character: string, role: string, tone: Tone) => void;
   onPlayerDelete: (handle: string) => void;
+  onExportBackup?: () => void;
+  onImportBackup?: (jsonString: string) => void;
 };
 
 const toneOptions: Tone[] = ["cyan", "lime", "magenta", "amber"];
@@ -32,7 +34,7 @@ function MiniResourceBar({ label, current, max }: { label: string; current: numb
   );
 }
 
-export function DashboardView({ sheets, onPickSheet, onLogout, onPlayerCreate, onPlayerDelete }: Props) {
+export function DashboardView({ sheets, onPickSheet, onLogout, onPlayerCreate, onPlayerDelete, onExportBackup, onImportBackup }: Props) {
   const [showForm, setShowForm] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
 
@@ -78,6 +80,35 @@ export function DashboardView({ sheets, onPickSheet, onLogout, onPlayerCreate, o
           <Pill tone="amber">{sheets.length} players</Pill>
         </div>
         <div className="flex gap-2">
+          {onExportBackup && (
+            <button
+              type="button"
+              onClick={onExportBackup}
+              className="rounded-full border border-cyan-300/30 bg-cyan-950/40 px-4 py-2 text-[10px] uppercase tracking-[0.35em] text-cyan-100 transition hover:border-cyan-300/55 hover:bg-cyan-950/60"
+            >
+              exportar backup
+            </button>
+          )}
+          {onImportBackup && (
+            <label className="cursor-pointer rounded-full border border-cyan-300/30 bg-cyan-950/40 px-4 py-2 text-[10px] uppercase tracking-[0.35em] text-cyan-100 transition hover:border-cyan-300/55 hover:bg-cyan-950/60">
+              importar
+              <input 
+                type="file" 
+                accept="application/json" 
+                className="hidden" 
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = (re) => {
+                    const content = re.target?.result;
+                    if (typeof content === "string") onImportBackup(content);
+                  };
+                  reader.readAsText(file);
+                }} 
+              />
+            </label>
+          )}
           <button
             type="button"
             onClick={() => setShowForm(!showForm)}

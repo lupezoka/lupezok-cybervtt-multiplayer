@@ -28,13 +28,14 @@ type Props = {
   canOpenHud?: boolean;
   onLogout: () => void;
   onStatChange: (key: StatKey, delta: number) => void;
-  onResourceChange: (resource: ResourceKey, delta: number) => void;
+  onResourceChange: (resource: ResourceKey, delta: number, allowOverflow?: boolean) => void;
   onResetStats: () => void;
   onSkillChange: (skillName: string, delta: number) => void;
   onReputationChange: (key: keyof Reputation, delta: number) => void;
   onCyberwareInstall: (trackingCode: string) => void;
   onCyberwareRemove: (trackingCode: string) => void;
   onSheetUpdate: (fields: Partial<PlayerSheet>) => void;
+  onKnowledgeChange: (knowledgeName: string, acquired: boolean) => void;
 };
 
 function getResourceStatus(res: GameResource, sweetSpot: number): string | null {
@@ -116,12 +117,22 @@ export function SheetView({
   onCyberwareInstall,
   onCyberwareRemove,
   onSheetUpdate,
+  onKnowledgeChange,
 }: Props) {
   const [healDmg, setHealDmg] = useState<Record<string, number>>({});
   const [editingInfo, setEditingInfo] = useState(false);
   const [editingNotes, setEditingNotes] = useState(false);
   const [newNote, setNewNote] = useState("");
   const [showImplantPicker, setShowImplantPicker] = useState(false);
+  const [implantSearch, setImplantSearch] = useState("");
+  const [implantFilterType, setImplantFilterType] = useState<string>("todos");
+
+  const [showInventoryPicker, setShowInventoryPicker] = useState(false);
+  const [inventorySearch, setInventorySearch] = useState("");
+  const [inventoryFilterType, setInventoryFilterType] = useState<string>("todos");
+  
+  const [isSkillsCollapsed, setIsSkillsCollapsed] = useState(false);
+  const [isCromosCollapsed, setIsCromosCollapsed] = useState(false);
 
   // Editable fields
   const [editCharacter, setEditCharacter] = useState(sheet.character);
@@ -144,12 +155,58 @@ export function SheetView({
     }
   };
 
+  const applyBonus = (key: ResourceKey) => {
+    const amount = getAmount(key);
+    if (amount > 0) {
+      onResourceChange(key, amount, true);
+      setAmount(key, 0);
+    }
+  };
+
   const applyDamage = (key: ResourceKey) => {
     const amount = getAmount(key);
     if (amount > 0) {
       onResourceChange(key, -amount);
       setAmount(key, 0);
     }
+  };
+
+  const handleInventoryAdd = (entry: CromosEntry) => {
+    if (sheet.credits < entry.price) return;
+    
+    const existingIndex = sheet.inventory.findIndex(i => i.trackingCode === entry.trackingCode);
+    const newInventory = [...sheet.inventory];
+    if (existingIndex >= 0) {
+      newInventory[existingIndex] = { ...newInventory[existingIndex], quantity: newInventory[existingIndex].quantity + 1 };
+    } else {
+      newInventory.push({
+        trackingCode: entry.trackingCode,
+        value: entry.price,
+        name: entry.name,
+        manufacturer: entry.manufacturer,
+        description: entry.description,
+        classification: entry.classification,
+        quantity: 1
+      });
+    }
+    onSheetUpdate({ credits: sheet.credits - entry.price, inventory: newInventory });
+  };
+
+  const handleInventoryRemove = (trackingCode: string, refund: boolean = false) => {
+    const existingIndex = sheet.inventory.findIndex(i => i.trackingCode === trackingCode);
+    if (existingIndex === -1) return;
+    
+    const newInventory = [...sheet.inventory];
+    const item = newInventory[existingIndex];
+    
+    if (item.quantity > 1) {
+      newInventory[existingIndex] = { ...item, quantity: item.quantity - 1 };
+    } else {
+      newInventory.splice(existingIndex, 1);
+    }
+    
+    const newCredits = refund ? sheet.credits + item.value : sheet.credits;
+    onSheetUpdate({ credits: newCredits, inventory: newInventory });
   };
 
   const saveInfo = () => {
@@ -369,15 +426,29 @@ export function SheetView({
 
           {/* Resources grid */}
           <div className="rounded-[28px] border border-green-500/15 bg-black/45 p-5">
-            <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
-              status do sistema
-            </p>
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
+                status do sistema
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  const newResources = sheet.resources.map(r => 
+                    r.key !== 'cn' ? { ...r, current: r.max } : r
+                  );
+                  onSheetUpdate({ resources: newResources });
+                }}
+                className="rounded-full border border-green-300/15 bg-black/40 px-3 py-1 text-[9px] uppercase tracking-[0.3em] text-green-300/50 transition hover:border-green-300/40 hover:text-green-200"
+              >
+                resetar
+              </button>
+            </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {sheet.resources.map((res) => {
+              {sheet.resources.filter(r => r.key !== "cn").map((res) => {
                 const status = getResourceStatus(res, sheet.sweetSpot);
                 const tone = getResourceTone(res, sheet.sweetSpot);
                 return (
-                  <div key={res.key}>
+                  <div key={res.key} className={res.key === "vida" ? "sm:col-span-2" : ""}>
                     <ProgressMeter label={res.label} value={res.current} max={res.max} tone={tone} />
                     {status && (
                       <p className={`mt-1 px-2 text-[9px] uppercase tracking-[0.2em] ${
@@ -392,41 +463,88 @@ export function SheetView({
                 );
               })}
             </div>
-            {/* Sweet Spot indicator */}
+            
+            {/* Neural Capacity Custom Tracker */}
             {cnResource && (
-              <div className={`mt-4 rounded-2xl border px-4 py-2 text-center ${
-                isNeuralUnstable
-                  ? "border-red-500/30 bg-red-950/20"
-                  : "border-green-500/10 bg-black/40"
-              }`}>
-                <p className="text-[10px] uppercase tracking-[0.3em] text-green-300/60">
-                  sweet spot: {sheet.sweetSpot} / carga neural: {cnUsed}/{cnResource.max}
-                </p>
+              <div className="mt-6 pt-5 border-t border-green-500/15">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
+                    capacidade neural
+                  </p>
+                  <span className={`px-2 py-0.5 rounded-full border text-[9px] uppercase tracking-[0.3em] ${
+                    isNeuralUnstable
+                      ? "border-red-500/30 bg-red-950/20 text-red-300"
+                      : "border-green-500/20 bg-green-950/20 text-green-300"
+                  }`}>
+                    {getResourceStatus(cnResource, sheet.sweetSpot)}
+                  </span>
+                </div>
+
+                <div className="relative mt-8 pt-6 pb-2">
+                  {/* Values row */}
+                  <div className="absolute top-0 w-full flex text-[10px] font-mono tracking-widest text-green-300/70">
+                    <span className="absolute left-0 -translate-x-1/2">0</span>
+                    
+                    {/* Sweet spot marker */}
+                    <span 
+                      className="absolute -translate-x-1/2 flex flex-col items-center top-[-6px]"
+                      style={{ left: `${(sheet.sweetSpot / cnResource.max) * 100}%` }}
+                    >
+                      <span className="text-amber-400/90 font-bold mb-1">{sheet.sweetSpot}</span>
+                      <div className="w-px h-[28px] bg-amber-400/70" />
+                    </span>
+                    
+                    <span className="absolute right-0 translate-x-1/2 font-bold text-green-100">{cnResource.max}</span>
+                  </div>
+
+                  {/* Main empty bar */}
+                  <div className="h-2 w-full rounded-full bg-green-950/50 mt-3 relative overflow-visible">
+                    {/* Sweet Spot boundary segment background */}
+                    <div 
+                      className="absolute h-full bg-green-900/30 border-r border-amber-400/30"
+                      style={{ width: `${(sheet.sweetSpot / cnResource.max) * 100}%` }}
+                    />
+                    
+                    {/* Fill bar (Carga Atual = cnUsed) */}
+                    <div
+                      className={`absolute h-full rounded-full transition-all ${
+                        isNeuralUnstable 
+                          ? "bg-red-400 shadow-[0_0_12px_rgba(248,113,113,0.5)]" 
+                          : "bg-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.5)]"
+                      }`}
+                      style={{ width: `${Math.min(100, (cnUsed / cnResource.max) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-between items-center mt-4 text-[10px] uppercase tracking-[0.2em] px-1">
+                  <span className="text-green-500/60">CARGA: <span className="text-green-50 glow-text text-xs ml-1">{cnUsed}</span></span>
+                  <span className="text-green-500/60 text-right">LIVRE: <span className="text-green-50 glow-text text-xs ml-1">{cnResource.max - cnUsed}</span></span>
+                </div>
               </div>
             )}
           </div>
 
           {/* Heal / Damage panel — disponível para todos (player e master) */}
-          {/* PC (cyberdefesa), PD (defesa) e CN (cap. neural) são derivados — sem heal/dmg */}
           <div className="rounded-[26px] border border-green-500/15 bg-black/45 p-4">
             <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
-              heal / damage
+              heal / damage / bonus
             </p>
             <div className="mt-4 space-y-3">
               {sheet.resources
-                .filter((res) => res.key !== "pc" && res.key !== "pd" && res.key !== "cn")
+                .filter((res) => res.key !== "cn")
                 .map((res) => (
                   <div
                     key={res.key}
                     className="flex items-center gap-2 rounded-2xl border border-green-500/10 bg-black/60 px-3 py-2"
                   >
-                    <span className="w-24 text-xs uppercase tracking-[0.2em] text-green-300/60 truncate">
+                    <span className="w-24 shrink-0 text-xs uppercase tracking-[0.2em] text-green-300/60 truncate">
                       {res.label}
                     </span>
-                    <span className="glow-text w-12 text-center text-sm font-semibold text-green-50">
-                      {res.current}
+                    <span className="glow-text min-w-[60px] text-center text-sm font-semibold text-green-50 whitespace-nowrap">
+                      {Math.min(res.current, res.max)} {res.current > res.max ? <span className="text-green-400/80">[+{res.current - res.max}]</span> : null}
                     </span>
-                    <div className="flex items-center gap-0.5">
+                    <div className="flex items-center gap-0.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => setAmount(res.key, Math.max(0, getAmount(res.key) - 1))}
@@ -451,6 +569,7 @@ export function SheetView({
                       </button>
                     </div>
                     <SmallButton label="+ heal" onClick={() => applyHeal(res.key)} />
+                    <SmallButton label="+ bonus" onClick={() => applyBonus(res.key)} variant="bonus" />
                     <SmallButton label="- dmg" onClick={() => applyDamage(res.key)} variant="danger" />
                   </div>
                 ))}
@@ -494,13 +613,13 @@ export function SheetView({
                           {stat.label}
                         </p>
                         <p className="glow-text text-xl font-semibold text-green-50">
-                          {stat.value} {bonus > 0 ? <span className="text-sm text-green-300/60">[+{bonus}]</span> : null}
+                          {stat.value} {bonus > 0 ? <span className="text-green-400/80">[+{bonus}]</span> : null}
                         </p>
                       </div>
                       <div className="mt-4 h-2 rounded-full bg-green-950/80">
                         <div
                           className="h-2 rounded-full bg-green-300 shadow-[0_0_12px_rgba(0,255,0,0.55)]"
-                          style={{ width: `${budget > 0 ? Math.min(100, (effectiveValue / budget) * 100) : 0}%` }}
+                          style={{ width: `${Math.min(100, (effectiveValue / 50) * 100)}%` }}
                         />
                       </div>
                       <div className="mt-3 flex justify-end gap-2">
@@ -536,9 +655,19 @@ export function SheetView({
             return (
               <div className="rounded-[26px] border border-green-500/15 bg-black/45 p-4">
                 <div className="flex items-center justify-between">
-                  <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
-                    pericias
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
+                      pericias
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setIsSkillsCollapsed(!isSkillsCollapsed)}
+                      className="flex h-5 w-5 items-center justify-center rounded-full border border-green-500/20 bg-black/40 text-[9px] text-green-300/60 transition hover:border-green-400/50 hover:text-green-200"
+                      title={isSkillsCollapsed ? "Expandir" : "Minimizar"}
+                    >
+                      {isSkillsCollapsed ? "▼" : "▲"}
+                    </button>
+                  </div>
                   <div className="flex items-center gap-2">
                     <span className="rounded-full border border-green-500/20 bg-black/40 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-green-300/60">
                       {skillSum}/{skillBudget}
@@ -550,30 +679,32 @@ export function SheetView({
                     )}
                   </div>
                 </div>
-                <div className="mt-3 space-y-1">
-                  {sheet.skills.map((skill) => {
-                    const bonus = sumImplantBonus(sheet.cyberware, skill.name as BonusTargetKey);
-                    const effectiveLevel = skill.level + bonus;
-                    return (
-                    <div
-                      key={skill.name}
-                      className="flex items-center justify-between border-b border-green-500/8 py-1.5"
-                    >
-                      <span className="text-[10px] uppercase tracking-[0.15em] text-green-300/60 truncate">
-                        {skill.name}
-                      </span>
-                      <span className="ml-2 flex shrink-0 items-center gap-1.5">
-                        <SmallButton label="-" onClick={() => onSkillChange(skill.name, -1)} variant="danger" />
-                        <span className="glow-text w-[60px] text-right text-sm font-semibold text-green-50">
-                           {skill.level} {bonus > 0 ? <span className="text-[10px] text-green-300/60">[+{bonus}] = {effectiveLevel}</span> : null}
+                {!isSkillsCollapsed && (
+                  <div className="mt-3 space-y-1">
+                    {sheet.skills.map((skill) => {
+                      const bonus = sumImplantBonus(sheet.cyberware, skill.name as BonusTargetKey);
+                      const effectiveLevel = skill.level + bonus;
+                      return (
+                      <div
+                        key={skill.name}
+                        className="flex items-center justify-between border-b border-green-500/8 py-1.5"
+                      >
+                        <span className="text-[10px] uppercase tracking-[0.15em] text-green-300/60 truncate">
+                          {skill.name}
                         </span>
-                        <span className="text-[9px] text-green-400/50">{skill.diceCount}d</span>
-                        <SmallButton label="+" onClick={() => onSkillChange(skill.name, 1)} disabled={sheet.availableSkillPoints <= 0} />
-                      </span>
-                    </div>
-                  );
-                  })}
-                </div>
+                        <span className="ml-2 flex shrink-0 items-center gap-3">
+                          <SmallButton label="-" onClick={() => onSkillChange(skill.name, -1)} variant="danger" />
+                          <span className="glow-text min-w-[90px] text-center text-sm font-semibold text-green-50 whitespace-nowrap">
+                             {skill.level} {bonus > 0 ? <span className="text-green-400/80">[+{bonus}] ={effectiveLevel}</span> : null}
+                          </span>
+                          <span className="text-xs font-medium w-6 text-right text-green-400/60">{skill.diceCount}d</span>
+                          <SmallButton label="+" onClick={() => onSkillChange(skill.name, 1)} disabled={sheet.availableSkillPoints <= 0} />
+                        </span>
+                      </div>
+                    );
+                    })}
+                  </div>
+                )}
               </div>
             );
           })()}
@@ -581,30 +712,41 @@ export function SheetView({
           {/* Chrome — Implantes (enriched from CROMOS catalog) */}
           {(() => {
             const implantTypes = new Set(["optico", "protese", "armadura", "neural", "chip"]);
-            const installedCodes = new Set(sheet.cyberware.map((c) => c.trackingCode));
-            const availableImplants = cromosItems.filter(
-              (c) => implantTypes.has(c.type) && !installedCodes.has(c.trackingCode),
-            );
+            const availableImplants = sheet.inventory
+              .map((item) => cromosItems.find((c) => c.trackingCode === item.trackingCode))
+              .filter((c): c is CromosEntry => c !== undefined && implantTypes.has(c.type));
             const cnAvailable = cnResource?.current ?? 0;
 
             return (
               <div className="rounded-[26px] border border-green-500/15 bg-black/45 p-4">
                 <div className="flex items-center justify-between">
-                  <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
-                    chrome — implantes
-                  </p>
-                  <div className="flex gap-2">
+                  <div className="flex items-center gap-2">
+                    <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
+                      chrome — implantes
+                    </p>
                     <button
                       type="button"
-                      onClick={() => setShowImplantPicker(!showImplantPicker)}
-                      className={`rounded-full border px-3 py-1 text-[9px] uppercase tracking-[0.3em] transition ${
-                        showImplantPicker
-                          ? "border-green-300/40 bg-green-950/40 text-green-100"
-                          : "border-green-300/15 bg-black/40 text-green-300/50 hover:border-green-300/40 hover:text-green-200"
-                      }`}
+                      onClick={() => setIsCromosCollapsed(!isCromosCollapsed)}
+                      className="flex h-5 w-5 items-center justify-center rounded-full border border-green-500/20 bg-black/40 text-[9px] text-green-300/60 transition hover:border-green-400/50 hover:text-green-200"
+                      title={isCromosCollapsed ? "Expandir" : "Minimizar"}
                     >
-                      {showImplantPicker ? "fechar" : "instalar"}
+                      {isCromosCollapsed ? "▼" : "▲"}
                     </button>
+                  </div>
+                  <div className="flex gap-2">
+                    {!showImplantPicker && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowImplantPicker(true);
+                          setImplantSearch("");
+                          setImplantFilterType("todos");
+                        }}
+                        className="rounded-full border border-green-300/15 bg-black/40 px-3 py-1 text-[9px] uppercase tracking-[0.3em] text-green-300/50 transition hover:border-green-300/40 hover:text-green-200"
+                      >
+                        instalar
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={onOpenCromos}
@@ -615,8 +757,10 @@ export function SheetView({
                   </div>
                 </div>
 
-                {/* Installed implants */}
-                <div className="mt-3 space-y-2">
+                {!isCromosCollapsed && (
+                  <>
+                    {/* Installed implants */}
+                    <div className="mt-3 space-y-2">
                   {sheet.cyberware.length === 0 && (
                     <p className="py-2 text-center text-[10px] text-green-500/40">
                       Nenhum implante instalado
@@ -692,130 +836,389 @@ export function SheetView({
                 {/* Install picker */}
                 {showImplantPicker && (
                   <div className="mt-4 rounded-2xl border border-green-300/20 bg-black/70 p-3">
-                    <p className="text-[10px] uppercase tracking-[0.3em] text-green-300/60">
-                      implantes disponiveis — CN livre: <span className="text-green-50">{cnAvailable}</span>
-                    </p>
-                    <div className="mt-3 max-h-[320px] space-y-2 overflow-y-auto">
-                      {availableImplants.length === 0 && (
-                        <p className="py-2 text-center text-[10px] text-green-500/40">
-                          Nenhum implante disponivel no catalogo
+                    <div className="flex flex-col gap-2 mb-3">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[10px] uppercase tracking-[0.3em] text-green-300/60">
+                          implantes disponiveis — CN livre: <span className="text-green-50">{cnAvailable}</span>
                         </p>
-                      )}
-                      {availableImplants.map((entry) => {
-                        const canAfford = cnAvailable >= entry.cnCost;
-                        return (
-                          <div
-                            key={entry.trackingCode}
-                            className={`rounded-2xl border px-4 py-3 ${
-                              canAfford
-                                ? "border-green-500/15 bg-black/50"
-                                : "border-red-500/10 bg-black/50 opacity-50"
+                        <button
+                          type="button"
+                          onClick={() => setShowImplantPicker(false)}
+                          className="rounded-full border border-green-300/40 bg-green-950/40 px-3 py-1 text-[9px] uppercase tracking-[0.3em] text-green-100 transition hover:bg-green-900/50 hover:border-green-300/60"
+                        >
+                          confirmar
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="BUSCAR IMPLANTE..."
+                        value={implantSearch}
+                        onChange={(e) => setImplantSearch(e.target.value)}
+                        className="w-full rounded-lg border border-green-500/20 bg-black/50 px-3 py-2 text-xs text-green-100 placeholder-green-500/40 outline-none transition focus:border-green-300/50"
+                      />
+                      <div className="flex flex-wrap gap-1.5">
+                        {["todos", "optico", "protese", "armadura", "neural", "chip"].map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => setImplantFilterType(t)}
+                            className={`rounded-full border px-2.5 py-1 text-[9px] uppercase tracking-[0.2em] transition ${
+                              implantFilterType === t
+                                ? "border-green-300/40 bg-green-950/40 text-green-100"
+                                : "border-green-500/10 bg-black/40 text-green-500/50 hover:border-green-500/30 hover:text-green-400/80"
                             }`}
                           >
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-medium uppercase tracking-[0.15em] text-green-50">
-                                {entry.name}
-                              </span>
-                              <span className="flex items-center gap-2">
-                                <Pill tone={
-                                  entry.classification === "SECRETO" ? "magenta" :
-                                  entry.classification === "MILITAR" ? "amber" :
-                                  entry.classification === "COMERCIAL" ? "lime" : "cyan"
-                                }>
-                                  {entry.classification}
-                                </Pill>
-                                <span className="rounded-lg border border-green-500/20 bg-black/40 px-2 py-0.5 text-[9px] uppercase tracking-[0.2em] text-green-400/60">
-                                  {entry.type}
-                                </span>
-                                <span className={`text-[10px] ${canAfford ? "text-amber-400/70" : "text-red-400/70"}`}>
-                                  CN:{entry.cnCost}
-                                </span>
-                              </span>
-                            </div>
-                            <p className="mt-0.5 text-[10px] text-green-300/40">
-                              {entry.manufacturer}
+                            {t}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="mt-2 max-h-[320px] space-y-2 overflow-y-auto pr-1">
+                      {(() => {
+                        const filtered = availableImplants.filter((entry) => {
+                          const matchesType = implantFilterType === "todos" || entry.type === implantFilterType;
+                          const term = implantSearch.toLowerCase().trim();
+                          const matchesSearch = term === "" 
+                            || entry.name.toLowerCase().includes(term)
+                            || entry.description.toLowerCase().includes(term)
+                            || (entry.manufacturer && entry.manufacturer.toLowerCase().includes(term));
+                          return matchesType && !!matchesSearch;
+                        });
+
+                        if (filtered.length === 0) {
+                          return (
+                            <p className="py-2 text-center text-[10px] text-green-500/40">
+                              Nenhum implante encontrado
                             </p>
-                            <p className="mt-1 text-[11px] leading-4 text-green-100/55">
-                              {entry.description}
-                            </p>
-                            {entry.bonusType && (
-                              <p className="mt-1 text-[10px] font-semibold text-green-300/80">
-                                +{entry.bonusValue} {BONUS_TARGET_LABELS[entry.bonusType]}
+                          );
+                        }
+
+                        return filtered.map((entry) => {
+                          const canAfford = cnAvailable >= entry.cnCost;
+                          return (
+                            <div
+                              key={entry.trackingCode}
+                              className={`rounded-2xl border px-4 py-3 ${
+                                canAfford
+                                  ? "border-green-500/15 bg-black/50"
+                                  : "border-red-500/10 bg-black/50 opacity-50"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-medium uppercase tracking-[0.15em] text-green-50">
+                                  {entry.name}
+                                </span>
+                                <span className="flex items-center gap-2">
+                                  <Pill tone={
+                                    entry.classification === "SECRETO" ? "magenta" :
+                                    entry.classification === "MILITAR" ? "amber" :
+                                    entry.classification === "COMERCIAL" ? "lime" : "cyan"
+                                  }>
+                                    {entry.classification}
+                                  </Pill>
+                                  <span className="rounded-lg border border-green-500/20 bg-black/40 px-2 py-0.5 text-[9px] uppercase tracking-[0.2em] text-green-400/60">
+                                    {entry.type}
+                                  </span>
+                                  <span className={`text-[10px] ${canAfford ? "text-amber-400/70" : "text-red-400/70"}`}>
+                                    CN:{entry.cnCost}
+                                  </span>
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-[10px] text-green-300/40">
+                                {entry.manufacturer}
                               </p>
-                            )}
-                            <div className="mt-2 flex items-center justify-between">
-                              <span className="text-[10px] text-amber-400/60">
-                                ¢{entry.price.toLocaleString()}
-                              </span>
-                              <SmallButton
-                                label="instalar"
-                                onClick={() => {
-                                  onCyberwareInstall(entry.trackingCode);
-                                }}
-                                disabled={!canAfford}
-                              />
+                              <p className="mt-1 text-[11px] leading-4 text-green-100/55">
+                                {entry.description}
+                              </p>
+                              {entry.bonusType && (
+                                <p className="mt-1 text-[10px] font-semibold text-green-300/80">
+                                  +{entry.bonusValue} {BONUS_TARGET_LABELS[entry.bonusType]}
+                                </p>
+                              )}
+                              <div className="mt-2 flex items-center justify-between">
+                                <span className="text-[10px] text-amber-400/60">
+                                  ¢{entry.price.toLocaleString()}
+                                </span>
+                                <SmallButton
+                                  label="instalar"
+                                  onClick={() => {
+                                    onCyberwareInstall(entry.trackingCode);
+                                  }}
+                                  disabled={!canAfford}
+                                />
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        });
+                      })()}
                     </div>
                   </div>
+                )}
+                  </>
                 )}
               </div>
             );
           })()}
 
           {/* Conhecimentos */}
-          <div className="rounded-[26px] border border-green-500/15 bg-black/45 p-4">
-            <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
-              conhecimentos
-            </p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {sheet.knowledges.map((k) => (
-                <div
-                  key={k.name}
-                  className={`rounded-xl border px-3 py-1.5 text-[10px] uppercase tracking-[0.15em] ${
-                    k.acquired
-                      ? "border-green-400/30 bg-green-950/30 text-green-200"
-                      : "border-green-500/8 bg-black/40 text-green-500/40"
-                  }`}
-                >
-                  {k.acquired ? "+" : "-"} {k.name}
+          {(() => {
+            const intValue = sheet.stats.find(s => s.key === "int")?.value || 0;
+            const maxKnowledge = 1 + Math.floor(intValue / 5);
+            const acquiredCount = sheet.knowledges.filter((k) => k.acquired).length;
+            const canAcquireMore = acquiredCount < maxKnowledge;
+
+            return (
+              <div className="rounded-[26px] border border-green-500/15 bg-black/45 p-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
+                    conhecimentos
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full border border-green-500/20 bg-black/40 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-green-300/60">
+                      {acquiredCount}/{maxKnowledge}
+                    </span>
+                    {canAcquireMore && (
+                      <span className="rounded-full border border-amber-400/30 bg-amber-950/20 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-amber-300">
+                        + {maxKnowledge - acquiredCount} livre
+                      </span>
+                    )}
+                  </div>
                 </div>
-              ))}
-            </div>
-          </div>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  {sheet.knowledges.map((k) => (
+                    <button
+                      key={k.name}
+                      type="button"
+                      onClick={() => onKnowledgeChange(k.name, !k.acquired)}
+                      disabled={!k.acquired && !canAcquireMore}
+                      className={
+                        "rounded-xl border px-3 py-1.5 text-[10px] uppercase tracking-[0.15em] text-left truncate transition-colors " +
+                        (k.acquired
+                          ? "border-green-400/30 bg-green-950/30 text-green-200 hover:border-red-400/30 hover:bg-red-950/30"
+                          : ("border-green-500/8 bg-black/40 text-green-500/40 " + (canAcquireMore ? "hover:border-green-400/30 hover:bg-green-900/40 hover:text-green-300 cursor-pointer" : "opacity-50 cursor-not-allowed")))
+                      }
+                    >
+                      {k.acquired ? "+" : "-"} {k.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Inventario + Creditos */}
-          <div className="rounded-[26px] border border-green-500/15 bg-black/45 p-4">
-            <div className="flex items-center justify-between">
-              <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
-                inventario
-              </p>
-              <span className="glow-text text-sm font-semibold text-amber-300">
-                ¢{sheet.credits.toLocaleString()}
-              </span>
-            </div>
-            <div className="mt-3 space-y-2">
-              {sheet.inventory.map((item) => (
-                <div
-                  key={item.trackingCode}
-                  className="flex items-start justify-between rounded-2xl border border-green-500/10 bg-black/60 px-3 py-2"
-                >
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium text-green-50">{item.name}</span>
-                      {item.quantity > 1 && (
-                        <span className="text-[9px] text-green-400/60">x{item.quantity}</span>
+          {(() => {
+            const inventoryTypes = new Set(["arma", "util", "optico", "protese", "armadura", "neural", "chip"]);
+            const availableItems = cromosItems.filter((c) => inventoryTypes.has(c.type));
+
+            return (
+              <div className="rounded-[26px] border border-green-500/15 bg-black/45 p-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] uppercase tracking-[0.35em] text-green-300/60">
+                    inventario
+                  </p>
+                  <div className="flex items-center gap-3">
+                    <span className="glow-text text-sm font-semibold text-amber-300">
+                      ¢{sheet.credits.toLocaleString()}
+                    </span>
+                    <div className="flex gap-2">
+                      {!showInventoryPicker && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowInventoryPicker(true);
+                            setInventorySearch("");
+                            setInventoryFilterType("todos");
+                          }}
+                          className="rounded-full border border-green-300/15 bg-black/40 px-3 py-1 text-[9px] uppercase tracking-[0.3em] text-green-300/50 transition hover:border-green-300/40 hover:text-green-200"
+                        >
+                          comprar
+                        </button>
                       )}
                     </div>
-                    <p className="mt-0.5 text-[10px] leading-3.5 text-green-100/50">{item.description}</p>
                   </div>
-                  <span className="ml-2 text-[10px] text-amber-400/60 whitespace-nowrap">¢{item.value}</span>
                 </div>
-              ))}
-            </div>
-          </div>
+                <div className="mt-3 space-y-2">
+                  {sheet.inventory.length === 0 && (
+                    <p className="py-2 text-center text-[10px] text-green-500/40">
+                      Nenhum item no inventario
+                    </p>
+                  )}
+                  {sheet.inventory.map((item) => {
+                    const catalogEntry = cromosItems.find((c) => c.trackingCode === item.trackingCode);
+                    return (
+                    <div
+                      key={item.trackingCode}
+                      className="flex flex-col gap-2 rounded-2xl border border-green-500/10 bg-black/60 px-3 py-3"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-medium text-green-50 uppercase tracking-[0.1em]">{item.name}</span>
+                            {item.quantity > 1 && (
+                              <span className="rounded bg-green-900/40 px-1.5 py-0.5 text-[9px] text-green-300/80">x{item.quantity}</span>
+                            )}
+                            <Pill tone={
+                              item.classification === "SECRETO" ? "magenta" :
+                              item.classification === "MILITAR" ? "amber" :
+                              item.classification === "COMERCIAL" ? "lime" : "cyan"
+                            }>
+                              {item.classification}
+                            </Pill>
+                          </div>
+                          {item.manufacturer && (
+                            <p className="mt-0.5 text-[10px] text-green-300/40">
+                              {item.manufacturer}
+                            </p>
+                          )}
+                          <p className="mt-1 text-[10px] leading-3.5 text-green-100/50">{item.description}</p>
+                          {catalogEntry?.bonusType && (
+                            <p className="mt-1 text-[10px] font-semibold text-green-300/80">
+                              +{catalogEntry.bonusValue} {BONUS_TARGET_LABELS[catalogEntry.bonusType]}
+                            </p>
+                          )}
+                        </div>
+                        <span className="ml-2 text-[10px] text-amber-400/60 whitespace-nowrap mt-0.5">¢{item.value}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[8px] text-green-500/40">
+                          {item.trackingCode}
+                        </span>
+                        <div className="flex gap-2">
+                          <SmallButton
+                            label="vender"
+                            onClick={() => handleInventoryRemove(item.trackingCode, true)}
+                          />
+                          <SmallButton
+                            label="descartar"
+                            variant="danger"
+                            onClick={() => handleInventoryRemove(item.trackingCode, false)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )})}
+                </div>
+
+                {/* Inventory Picker */}
+                {showInventoryPicker && (
+                  <div className="mt-4 rounded-2xl border border-green-300/20 bg-black/70 p-3">
+                    <div className="flex flex-col gap-2 mb-3">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[10px] uppercase tracking-[0.3em] text-green-300/60">
+                          itens disponiveis
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setShowInventoryPicker(false)}
+                          className="rounded-full border border-green-300/40 bg-green-950/40 px-3 py-1 text-[9px] uppercase tracking-[0.3em] text-green-100 transition hover:bg-green-900/50 hover:border-green-300/60"
+                        >
+                          fechar
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="BUSCAR ITEM..."
+                        value={inventorySearch}
+                        onChange={(e) => setInventorySearch(e.target.value)}
+                        className="w-full rounded-lg border border-green-500/20 bg-black/50 px-3 py-2 text-xs text-green-100 placeholder-green-500/40 outline-none transition focus:border-green-300/50"
+                      />
+                      <div className="flex flex-wrap gap-1.5">
+                        {["todos", "arma", "util", "optico", "protese", "armadura", "neural", "chip"].map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => setInventoryFilterType(t)}
+                            className={`rounded-full border px-2.5 py-1 text-[9px] uppercase tracking-[0.2em] transition ${
+                              inventoryFilterType === t
+                                ? "border-green-300/40 bg-green-950/40 text-green-100"
+                                : "border-green-500/10 bg-black/40 text-green-500/50 hover:border-green-500/30 hover:text-green-400/80"
+                            }`}
+                          >
+                            {t}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="mt-2 max-h-[320px] space-y-2 overflow-y-auto pr-1">
+                      {(() => {
+                        const filtered = availableItems.filter((entry) => {
+                          const matchesType = inventoryFilterType === "todos" || entry.type === inventoryFilterType;
+                          const term = inventorySearch.toLowerCase().trim();
+                          const matchesSearch = term === ""
+                            || entry.name.toLowerCase().includes(term)
+                            || entry.description.toLowerCase().includes(term)
+                            || (entry.manufacturer && entry.manufacturer.toLowerCase().includes(term));
+                          return matchesType && !!matchesSearch;
+                        });
+
+                        if (filtered.length === 0) {
+                          return (
+                            <p className="py-2 text-center text-[10px] text-green-500/40">
+                              Nenhum item encontrado
+                            </p>
+                          );
+                        }
+
+                        return filtered.map((entry) => {
+                          const canAfford = sheet.credits >= entry.price;
+                          return (
+                            <div
+                              key={entry.trackingCode}
+                              className={`rounded-2xl border px-4 py-3 ${
+                                canAfford
+                                  ? "border-green-500/15 bg-black/50"
+                                  : "border-red-500/10 bg-black/50 opacity-50"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-medium uppercase tracking-[0.15em] text-green-50">
+                                  {entry.name}
+                                </span>
+                                <span className="flex items-center gap-2">
+                                  <Pill tone={
+                                    entry.classification === "SECRETO" ? "magenta" :
+                                    entry.classification === "MILITAR" ? "amber" :
+                                    entry.classification === "COMERCIAL" ? "lime" : "cyan"
+                                  }>
+                                    {entry.classification}
+                                  </Pill>
+                                  <span className="rounded-lg border border-green-500/20 bg-black/40 px-2 py-0.5 text-[9px] uppercase tracking-[0.2em] text-green-400/60">
+                                    {entry.type}
+                                  </span>
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-[10px] text-green-300/40">
+                                {entry.manufacturer}
+                              </p>
+                              <p className="mt-1 text-[11px] leading-4 text-green-100/55">
+                                {entry.description}
+                              </p>
+                              {entry.bonusType && (
+                                <p className="mt-1 text-[10px] font-semibold text-green-300/80">
+                                  +{entry.bonusValue} {BONUS_TARGET_LABELS[entry.bonusType]}
+                                </p>
+                              )}
+                              <div className="mt-2 flex items-center justify-between">
+                                <span className="text-[10px] text-amber-400/60">
+                                  ¢{entry.price.toLocaleString()}
+                                </span>
+                                <SmallButton
+                                  label="comprar"
+                                  onClick={() => handleInventoryAdd(entry)}
+                                  disabled={!canAfford}
+                                />
+                              </div>
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Habilidades */}
           {sheet.abilities.length > 0 && (
@@ -1001,15 +1404,18 @@ function SmallButton({
 }: Readonly<{
   label: string;
   onClick: () => void;
-  variant?: "default" | "danger";
+  variant?: "default" | "danger" | "bonus";
   disabled?: boolean;
 }>) {
   const base =
     "rounded-xl border px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.3em] transition disabled:opacity-30 disabled:cursor-not-allowed";
-  const styles =
-    variant === "danger"
-      ? "border-red-400/25 bg-black/60 text-red-300/80 hover:border-red-400/50 hover:bg-red-950/30"
-      : "border-green-300/25 bg-black/60 text-green-200/80 hover:border-green-300/50 hover:bg-green-950/40";
+  
+  let styles = "border-green-300/25 bg-black/60 text-green-200/80 hover:border-green-300/50 hover:bg-green-950/40";
+  if (variant === "danger") {
+    styles = "border-red-400/25 bg-black/60 text-red-300/80 hover:border-red-400/50 hover:bg-red-950/30";
+  } else if (variant === "bonus") {
+    styles = "border-amber-400/25 bg-black/60 text-amber-300/80 hover:border-amber-400/50 hover:bg-amber-950/30";
+  }
 
   return (
     <button type="button" onClick={onClick} disabled={disabled} className={`${base} ${styles}`}>
