@@ -19,8 +19,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className={`h-full antialiased ${shareTechMono.variable}`}>
-      <body className="min-h-dvh bg-background text-foreground">
+    <html lang="pt-BR" suppressHydrationWarning className={`h-full antialiased ${shareTechMono.variable}`}>
+      <body suppressHydrationWarning className="min-h-dvh bg-background text-foreground">
         {children}
       </body>
     </html>

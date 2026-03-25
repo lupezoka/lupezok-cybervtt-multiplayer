@@ -1,4 +1,4 @@
-export type PortalView = "login" | "dashboard" | "sheet" | "hud" | "cromos" | "abilities" | "hack";
+export type PortalView = "login" | "dashboard" | "sheet" | "hud" | "cromos" | "abilities" | "hack" | "map" | "acervo";
 
 export type Tone = "cyan" | "lime" | "magenta" | "amber";
 
@@ -852,3 +852,60 @@ export function createDefaultProfile(
     role: "player",
   };
 }
+
+export type VttMapLayer = {
+  id: string;
+  url: string;
+  isVideo: boolean;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  name: string;
+};
+
+export type VttAssetPermission = "gm-only" | "players-can-see" | "public";
+
+export type VttAsset = {
+  id: string;
+  type: "map" | "token";
+  name: string;
+  imageSrc: string; // Base64 or object URL
+  // Token-specific
+  characterId?: string;       // Handle/ID do personagem vinculado
+  ownerHandle?: string;       // Handle do dono do token
+  color?: string;             // Cor da borda circular
+  showBorder?: boolean;       // Se desenha o círculo em volta
+  size?: number;              // Tamanho padrão em px
+  // Map-specific
+  hidden?: boolean;           // Se true, players não veem o mapa
+  // Shared
+  permission: VttAssetPermission; // Visibilidade geral do asset
+};
+
+export type VttToken = {
+  id: string;
+  x: number;
+  y: number;
+  rotation: number;
+  label: string;
+  size: number;
+  color: string;
+  showBorder?: boolean;
+  ownerHandle: string;
+  imageSrc?: string;
+};
+
+export type VttState = {
+  maps: VttMapLayer[];
+  tokens: VttToken[];
+  assets: VttAsset[];
+  bgIsVideo?: boolean;
+  bgUrl?: string;
+};
+
+export const initialVttState: VttState = {
+  maps: [],
+  tokens: [],
+  assets: [],
+};

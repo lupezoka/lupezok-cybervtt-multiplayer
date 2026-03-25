@@ -37,7 +37,11 @@ import {
   type StatKey,
   type Tone,
   type Ability,
+  initialVttState,
+  type VttState,
 } from "@/lib/mock-data";
+
+import * as db from "@/lib/storage";
 
 import { CromosView } from "@/components/cromos-view";
 import { DashboardView } from "@/components/dashboard-view";
@@ -47,6 +51,8 @@ import { SheetView } from "@/components/sheet-view";
 import { AbilitiesView } from "@/components/abilities-view";
 import { HackOverlay } from "@/components/hack-overlay";
 import { HackTerminal } from "@/components/hack-terminal";
+import { VttMap } from "@/components/vtt-map";
+import { VttAssetsView } from "@/components/vtt-assets-view";
 
 const IMPLANT_TYPES = new Set(["optico", "protese", "armadura", "neural", "chip"]);
 
@@ -93,7 +99,37 @@ function useStickyState<T>(defaultValue: T, key: string): [T, React.Dispatch<Rea
 
   useEffect(() => {
     if (isLoaded) {
-      window.localStorage.setItem(key, JSON.stringify(value));
+      try {
+        window.localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        if (e instanceof DOMException && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED')) {
+          console.warn(`LocalStorage quota exceeded for key "${key}". Data may not be saved.`);
+        } else {
+          console.error("LocalStorage setItem error:", e);
+        }
+      }
+    }
+  }, [key, value, isLoaded]);
+
+  return [value, setValue, isLoaded];
+}
+
+function useAsyncStickyState<T>(defaultValue: T, key: string): [T, React.Dispatch<React.SetStateAction<T>>, boolean] {
+  const [value, setValue] = useState<T>(defaultValue);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    db.getItem<T>(key).then((stored) => {
+      if (stored !== null) {
+        setValue(stored);
+      }
+      setIsLoaded(true);
+    });
+  }, [key]);
+
+  useEffect(() => {
+    if (isLoaded) {
+      db.setItem(key, value);
     }
   }, [key, value, isLoaded]);
 
@@ -140,37 +176,216 @@ export function CyberPortal() {
   const [hudEvents, setHudEvents, hudLoaded] = useStickyState<HudEvent[]>([...initialHudFeed], "rpg_hudEvents");
   const [cromosItems, setCromosItems, cromosLoaded] = useStickyState<CromosEntry[]>([...cromosDatabase], "rpg_cromosItems");
   const [abilitiesItems, setAbilitiesItems, abilitiesLoaded] = useStickyState<Ability[]>([...abilitiesDatabase], "rpg_abilitiesItems");
+  const [vttState, setVttState, vttLoaded] = useAsyncStickyState<VttState>({ ...initialVttState }, "rpg_vttState");
 
-  const isLoaded = viewLoaded && selectedLoaded && loginHandleLoaded && activeHandleLoaded && profilesLoaded && sheetsLoaded && hudLoaded && cromosLoaded && abilitiesLoaded;
+  const isLoaded = viewLoaded && selectedLoaded && loginHandleLoaded && activeHandleLoaded && profilesLoaded && sheetsLoaded && hudLoaded && cromosLoaded && abilitiesLoaded && vttLoaded;
   const [serverSynced, setServerSynced] = useState(false);
+  const syncedAssetIds = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    fetch('/api/sync')
-      .then(r => r.json())
-      .then(data => {
+    // 1. Fetch main game state
+    const fetchSync = fetch('/api/sync').then(r => r.json());
+
+    // 2. Fetch assets separately
+    const fetchAssets = fetch('/api/assets').then(r => r.json()).catch(() => ({}));
+
+    Promise.all([fetchSync, fetchAssets])
+      .then(([data, assetsData]) => {
         if (!data.empty && !data.error && data.sheets && data.profiles) {
+          // Merge assets back into vttState if they were stripped
+          const updatedVttState = data.vttState ? { ...data.vttState } : null;
+          if (updatedVttState) {
+            // Function to revive a field from asset store if it has asset-id: prefix
+            const revive = (val: string | undefined): string | undefined => {
+              if (val?.startsWith('asset-id:')) {
+                const id = val.replace('asset-id:', '');
+                return assetsData[id] || val;
+              }
+              return val;
+            };
+
+            // Recursive function to revive all imageSrc and ensure numeric defaults
+            const reviveState = (obj: any) => {
+              if (!obj || typeof obj !== 'object') return;
+              
+              if (Array.isArray(obj)) {
+                obj.forEach(item => reviveState(item));
+              } else {
+                // Revive imageSrc, url, and bgUrl
+                if ('imageSrc' in obj) obj.imageSrc = revive(obj.imageSrc);
+                if ('url' in obj) obj.url = revive(obj.url);
+                if ('bgUrl' in obj) obj.bgUrl = revive(obj.bgUrl);
+
+                // Ensure numeric defaults to prevent NaN/Infinity
+                const isInvalid = (v: any) => v === undefined || v === null || isNaN(v) || !isFinite(v);
+                if ('size' in obj && isInvalid(obj.size)) obj.size = 60;
+                if ('scale' in obj && (isInvalid(obj.scale) || obj.scale <= 0)) obj.scale = 1;
+                if ('rotation' in obj && isInvalid(obj.rotation)) obj.rotation = 0;
+                if ('x' in obj && isInvalid(obj.x)) obj.x = 100;
+                if ('y' in obj && isInvalid(obj.y)) obj.y = 100;
+
+                // Recurse into nested objects
+                Object.values(obj).forEach(val => {
+                  if (val && typeof val === 'object') reviveState(val);
+                });
+              }
+            };
+
+            reviveState(updatedVttState);
+
+            // Populate syncedAssetIds
+            const collectSyncedIds = (obj: any) => {
+              if (!obj || typeof obj !== 'object') return;
+              if (Array.isArray(obj)) {
+                obj.forEach(item => collectSyncedIds(item));
+              } else {
+                if (obj.id && obj.imageSrc && obj.imageSrc.startsWith('data:')) {
+                   // This is still base64, so it needs syncing
+                } else if (obj.id && obj.imageSrc && obj.imageSrc.startsWith('asset-id:')) {
+                   syncedAssetIds.current.add(obj.id);
+                }
+                Object.values(obj).forEach(val => {
+                  if (val && typeof val === 'object') collectSyncedIds(val);
+                });
+              }
+            };
+            collectSyncedIds(data.vttState); // Look at raw data for what was already asset-id
+  
+            if (updatedVttState.tokens) {
+              updatedVttState.tokens.forEach((t: any) => {
+                if (t.imageSrc && t.imageSrc.startsWith('asset-id:')) {
+                  syncedAssetIds.current.add(t.imageSrc.replace('asset-id:', ''));
+                }
+              });
+            }
+
+            if (updatedVttState.maps) {
+              updatedVttState.maps.forEach((m: any) => {
+                if (m.url && m.url.startsWith('asset-id:')) {
+                  syncedAssetIds.current.add(m.url.replace('asset-id:', ''));
+                }
+              });
+            }
+
+            if (updatedVttState.assets) {
+              updatedVttState.assets.forEach((a: any) => {
+                if (a.imageSrc && a.imageSrc.startsWith('asset-id:')) {
+                  syncedAssetIds.current.add(a.id);
+                }
+              });
+            }
+
+            if (updatedVttState.bgUrl) {
+              const revivedBg = revive(updatedVttState.bgUrl);
+              if (revivedBg && !revivedBg.startsWith('asset-id:')) {
+                 syncedAssetIds.current.add('vtt-bg');
+              }
+              updatedVttState.bgUrl = revivedBg;
+            }
+          }
+
           setSheets(data.sheets);
           setProfiles(data.profiles);
           setHudEvents(data.hudEvents);
           setCromosItems(data.cromosItems);
           if (data.abilitiesItems) setAbilitiesItems(data.abilitiesItems);
+          if (updatedVttState) setVttState(updatedVttState);
         }
       })
-      .catch(() => console.log("Local sync API unavailable. Using localStorage."))
+      .catch((err) => console.log("Local sync API unavailable. Using localStorage.", err))
       .finally(() => setServerSynced(true));
-  }, [setSheets, setProfiles, setHudEvents, setCromosItems]);
+  }, [setSheets, setProfiles, setHudEvents, setCromosItems, setAbilitiesItems, setVttState]);
+
+  const lastVttSyncRef = useRef<string>("");
 
   useEffect(() => {
     if (!isLoaded || !serverSynced) return;
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
+      // 1. Handle New Assets (Blobs)
+      const newAssets: Record<string, string> = {};
+      
+      // Collect from assets[]
+      vttState.assets?.forEach(asset => {
+        if (!syncedAssetIds.current.has(asset.id) && asset.imageSrc?.startsWith('data:')) {
+          newAssets[asset.id] = asset.imageSrc;
+        }
+      });
+
+      // Collect from tokens[]
+      vttState.tokens?.forEach(token => {
+        if (!syncedAssetIds.current.has(`token-${token.id}`) && token.imageSrc?.startsWith('data:')) {
+          newAssets[`token-${token.id}`] = token.imageSrc;
+        }
+      });
+
+      // Collect from maps[]
+      vttState.maps?.forEach(map => {
+        if (!syncedAssetIds.current.has(`map-${map.id}`) && map.url?.startsWith('data:')) {
+          newAssets[`map-${map.id}`] = map.url;
+        }
+      });
+
+      // Collect from background
+      if (vttState.bgUrl?.startsWith('data:') && !syncedAssetIds.current.has('vtt-bg')) {
+        newAssets['vtt-bg'] = vttState.bgUrl;
+      }
+
+      if (Object.keys(newAssets).length > 0) {
+        try {
+          await fetch('/api/assets', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newAssets)
+          });
+          // Mark all as synced
+          Object.keys(newAssets).forEach(id => syncedAssetIds.current.add(id));
+        } catch (err) {
+          console.error("Asset upload error:", err);
+        }
+      }
+
+      // 2. Heartbeat Sync (Metadata only for VTT assets)
+      const strippedVttState = {
+        ...vttState,
+        assets: vttState.assets?.map(asset => ({
+          ...asset,
+          imageSrc: syncedAssetIds.current.has(asset.id) ? `asset-id:${asset.id}` : asset.imageSrc
+        })),
+        tokens: vttState.tokens?.map(token => ({
+          ...token,
+          imageSrc: syncedAssetIds.current.has(`token-${token.id}`) ? `asset-id:token-${token.id}` : token.imageSrc
+        })),
+        maps: vttState.maps?.map(map => ({
+          ...map,
+          url: syncedAssetIds.current.has(`map-${map.id}`) ? `asset-id:map-${map.id}` : map.url
+        })),
+        bgUrl: (vttState.bgUrl?.startsWith('data:') && syncedAssetIds.current.has('vtt-bg')) 
+          ? `asset-id:vtt-bg` 
+          : vttState.bgUrl
+      };
+
+      const payload = {
+        sheets,
+        profiles,
+        hudEvents,
+        cromosItems,
+        abilitiesItems,
+        vttState: strippedVttState
+      };
+
+      const payloadStr = JSON.stringify(payload);
+      if (payloadStr.length > 4 * 1024 * 1024) {
+        console.warn(`Payload size (${(payloadStr.length / 1024 / 1024).toFixed(2)}MB) still exceeds 4MB.`);
+      }
+
       fetch('/api/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sheets, profiles, hudEvents, cromosItems, abilitiesItems })
-      }).catch(() => {});
-    }, 2000);
+        body: payloadStr
+      }).catch((err) => console.error("Sync error:", err));
+    }, 5000);
     return () => clearTimeout(timer);
-  }, [sheets, profiles, hudEvents, cromosItems, abilitiesItems, isLoaded, serverSynced]);
+  }, [sheets, profiles, hudEvents, cromosItems, abilitiesItems, vttState, isLoaded, serverSynced]);
 
   // --- Cross-tab sync via BroadcastChannel ---
   const channelRef = useRef<BroadcastChannel | null>(null);
@@ -925,7 +1140,7 @@ export function CyberPortal() {
   const screenGlitchRef = useScreenGlitch();
 
   const shellClass = isAuthenticated
-    ? "mx-auto flex min-h-dvh max-w-7xl flex-col gap-4 px-4 py-5 sm:px-6 lg:px-8"
+    ? `mx-auto flex min-h-dvh ${view === "map" ? "max-w-[95vw]" : "max-w-7xl"} flex-col gap-4 px-4 py-5 sm:px-6 lg:px-8`
     : "mx-auto flex min-h-dvh max-w-4xl items-center px-4 py-5 sm:px-6 lg:px-8";
 
   const onSendHack = useCallback(
@@ -997,22 +1212,25 @@ export function CyberPortal() {
             <nav className="flex flex-wrap gap-2">
               {isMaster ? (
                 <>
-                  <NavButton active={view === "dashboard"} label="GM" hint="dashboard" onClick={() => setView("dashboard")} />
+                  <NavButton active={view === "dashboard"} label="PAINEL" hint="controle" onClick={() => setView("dashboard")} />
                   <NavButton active={view === "sheet"} label="SHEET" hint="player panel" onClick={() => setView("sheet")} />
                   <NavButton active={view === "hud"} label="HUD" hint="event stream" onClick={() => setView("hud")} />
                   <NavButton active={view === "cromos"} label="CROMOS" hint="catalogo" onClick={() => setView("cromos")} />
                   <NavButton active={view === "abilities"} label="SKILLS" hint="habilidades" onClick={() => setView("abilities")} />
+                  <NavButton active={view === "acervo"} label="ACERVO" hint="vtt media" onClick={() => setView("acervo")} />
+                  <NavButton active={view === "map"} label="MAPA" hint="vtt" onClick={() => setView("map")} />
                 </>
               ) : (
                 <>
                   <NavButton active={view === "sheet"} label="SHEET" hint={selectedSheet?.character ?? ""} onClick={() => setView("sheet")} />
                   <NavButton active={view === "cromos"} label="CROMOS" hint="catalogo" onClick={() => setView("cromos")} />
                   <NavButton active={view === "hack"} label="HACK" hint="terminal" onClick={() => setView("hack")} />
+                  <NavButton active={view === "map"} label="MAPA" hint="vtt" onClick={() => setView("map")} />
                 </>
               )}
             </nav>
 
-            <main className="grid gap-4">
+            <main className={view === "map" ? "flex-1 min-h-0 flex flex-col" : "grid gap-4"}>
               {isMaster && view === "dashboard" ? (
                 <DashboardView
                   sheets={sheets}
@@ -1097,6 +1315,17 @@ export function CyberPortal() {
               ) : null}
               {!isMaster && view === "hack" && selectedSheet ? (
                 <HackTerminal sheet={selectedSheet} onBroadcastEvent={onBroadcastEvent} />
+              ) : null}
+              {isMaster && view === "acervo" ? (
+                <VttAssetsView vttState={vttState} onVttUpdate={setVttState} sheets={sheets} />
+              ) : null}
+              {view === "map" ? (
+                <VttMap
+                  isMaster={isMaster}
+                  handle={selectedSheet?.handle ?? activeHandle ?? "Mestre"}
+                  vttState={vttState}
+                  onVttUpdate={setVttState}
+                />
               ) : null}
 
             </main>
