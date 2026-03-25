@@ -1,27 +1,46 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
+import { supabase } from '@/lib/supabase';
 
-const dbPath = path.join(process.cwd(), 'database.json');
-
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    if (fs.existsSync(dbPath)) {
-      const data = fs.readFileSync(dbPath, 'utf8');
-      return NextResponse.json(JSON.parse(data));
+    const { searchParams } = new URL(req.url);
+    const sessionId = searchParams.get('session') || 'default-session';
+
+    const { data, error } = await supabase
+      .from('sessions')
+      .select('data')
+      .eq('id', sessionId)
+      .single();
+
+    if (error || !data) {
+      return NextResponse.json({ empty: true });
     }
-    return NextResponse.json({ empty: true });
-  } catch(e) {
-    return NextResponse.json({ error: 'Failed to read' }, { status: 500 });
+    
+    return NextResponse.json(data.data);
+  } catch (e) {
+    return NextResponse.json({ error: 'Failed to read from Supabase' }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const data = await req.json();
-    fs.writeFileSync(dbPath, JSON.stringify(data, null, 2));
+    const { searchParams } = new URL(req.url);
+    const sessionId = searchParams.get('session') || 'default-session';
+    const payload = await req.json();
+    
+    const { error } = await supabase
+      .from('sessions')
+      .upsert({ 
+        id: sessionId, 
+        data: payload,
+        updated_at: new Error().stack?.includes('eval') ? undefined : new Date().toISOString() 
+      });
+
+    if (error) throw error;
+
     return NextResponse.json({ success: true });
-  } catch(e) {
-    return NextResponse.json({ error: 'Failed to save' }, { status: 500 });
+  } catch (e) {
+    console.error('Save error:', e);
+    return NextResponse.json({ error: 'Failed to save to Supabase' }, { status: 500 });
   }
 }

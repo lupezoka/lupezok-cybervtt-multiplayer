@@ -1,12 +1,5 @@
-export type RollResult = {
-  total: number;
-  results: number[];
-  modifier: number;
-  notation: string;
-  label?: string;
-  time: string;
-  error?: string; // <- importante para não quebrar execução
-};
+import { RollResult } from "@/types";
+export type { RollResult };
 
 // 🔒 limites de segurança
 const MAX_DICE = 1000;

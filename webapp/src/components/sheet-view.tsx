@@ -7,6 +7,7 @@ import {
   type CromosEntry,
   type GameResource,
   type HudEvent,
+  type LoginProfile,
   type PlayerSheet,
   type Reputation,
   type ResourceKey,
@@ -35,6 +36,11 @@ type Props = {
   onCyberwareInstall: (trackingCode: string) => void;
   onCyberwareRemove: (trackingCode: string) => void;
   onSheetUpdate: (fields: Partial<PlayerSheet>) => void;
+  onCreditsChange: (delta: number) => void;
+  onInventoryAddItem: (item: CromosEntry, quantity: number) => void;
+  onInventoryRemoveItem: (trackingCode: string, quantity: number) => void;
+  onProfileUpdate: (fields: Partial<LoginProfile>) => void;
+  activeHandle: string;
   onKnowledgeChange: (knowledgeName: string, acquired: boolean) => void;
 };
 
@@ -117,6 +123,11 @@ export function SheetView({
   onCyberwareInstall,
   onCyberwareRemove,
   onSheetUpdate,
+  onCreditsChange,
+  onInventoryAddItem,
+  onInventoryRemoveItem,
+  onProfileUpdate,
+  activeHandle,
   onKnowledgeChange,
 }: Props) {
   const [healDmg, setHealDmg] = useState<Record<string, number>>({});
@@ -131,7 +142,10 @@ export function SheetView({
   const [showInventoryPicker, setShowInventoryPicker] = useState(false);
   const [inventorySearch, setInventorySearch] = useState("");
   const [inventoryFilterType, setInventoryFilterType] = useState<string>("todos");
-  
+  const [creditChange, setCreditChange] = useState<string>("");
+  const [showProfileEditor, setShowProfileEditor] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+
   const [isSkillsCollapsed, setIsSkillsCollapsed] = useState(false);
   const [isCromosCollapsed, setIsCromosCollapsed] = useState(false);
   const [isReputationCollapsed, setIsReputationCollapsed] = useState(false);
@@ -183,42 +197,40 @@ export function SheetView({
     }, 2000);
   };
 
-  const handleInventoryAdd = (entry: CromosEntry) => {
-    if (sheet.credits < entry.price) return;
+  const handleInventoryAdd = (entry: CromosEntry, isGrant: boolean = false) => {
+    if (!isGrant && sheet.credits < entry.price) return;
     
-    const existingIndex = sheet.inventory.findIndex(i => i.trackingCode === entry.trackingCode);
-    const newInventory = [...sheet.inventory];
-    if (existingIndex >= 0) {
-      newInventory[existingIndex] = { ...newInventory[existingIndex], quantity: newInventory[existingIndex].quantity + 1 };
+    if (isGrant) {
+      onInventoryAddItem(entry, 1);
     } else {
-      newInventory.push({
-        trackingCode: entry.trackingCode,
-        value: entry.price,
-        name: entry.name,
-        manufacturer: entry.manufacturer,
-        description: entry.description,
-        classification: entry.classification,
-        quantity: 1
-      });
+      const existingIndex = sheet.inventory.findIndex(i => i.trackingCode === entry.trackingCode);
+      const newInventory = [...sheet.inventory];
+      if (existingIndex >= 0) {
+        newInventory[existingIndex] = { ...newInventory[existingIndex], quantity: newInventory[existingIndex].quantity + 1 };
+      } else {
+        newInventory.push({
+          trackingCode: entry.trackingCode,
+          value: entry.price,
+          name: entry.name,
+          manufacturer: entry.manufacturer,
+          description: entry.description,
+          classification: entry.classification,
+          quantity: 1
+        });
+      }
+      onSheetUpdate({ credits: sheet.credits - entry.price, inventory: newInventory });
     }
-    onSheetUpdate({ credits: sheet.credits - entry.price, inventory: newInventory });
   };
 
   const handleInventoryRemove = (trackingCode: string, refund: boolean = false) => {
     const existingIndex = sheet.inventory.findIndex(i => i.trackingCode === trackingCode);
     if (existingIndex === -1) return;
     
-    const newInventory = [...sheet.inventory];
-    const item = newInventory[existingIndex];
-    
-    if (item.quantity > 1) {
-      newInventory[existingIndex] = { ...item, quantity: item.quantity - 1 };
-    } else {
-      newInventory.splice(existingIndex, 1);
+    const item = sheet.inventory[existingIndex];
+    if (refund) {
+      onCreditsChange(item.value);
     }
-    
-    const newCredits = refund ? sheet.credits + item.value : sheet.credits;
-    onSheetUpdate({ credits: newCredits, inventory: newInventory });
+    onInventoryRemoveItem(trackingCode, 1);
   };
 
   const saveInfo = () => {
@@ -288,13 +300,25 @@ export function SheetView({
                 active sheet
               </p>
               {!editingInfo ? (
-                <button
-                  type="button"
-                  onClick={() => setEditingInfo(true)}
-                  className="rounded-full border border-green-300/15 bg-black/40 px-3 py-1 text-[9px] uppercase tracking-[0.3em] text-green-300/50 transition hover:border-green-300/40 hover:text-green-200"
-                >
-                  editar
-                </button>
+                <div className="flex gap-2">
+                  {(isMaster || activeHandle === sheet.handle) && (
+                    <button
+                      type="button"
+                      onClick={() => setShowProfileEditor(!showProfileEditor)}
+                      className="rounded-full border border-amber-500/15 bg-black/40 px-3 py-1 text-[9px] uppercase tracking-[0.3em] text-amber-300/50 transition hover:border-amber-500/30 hover:text-amber-200"
+                      title="Configurações de Conta"
+                    >
+                      {showProfileEditor ? "fechar" : "conta"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setEditingInfo(true)}
+                    className="rounded-full border border-green-300/15 bg-black/40 px-3 py-1 text-[9px] uppercase tracking-[0.3em] text-green-300/50 transition hover:border-green-300/40 hover:text-green-200"
+                  >
+                    editar
+                  </button>
+                </div>
               ) : (
                 <div className="flex gap-2">
                   <button
@@ -330,6 +354,40 @@ export function SheetView({
                   <p className="mt-3 text-[11px] italic text-green-400/50">
                     Objetivo: {sheet.prompt}
                   </p>
+                )}
+
+                {showProfileEditor && (
+                  <div className="mt-4 rounded-2xl border border-amber-500/20 bg-amber-950/10 p-4 animate-fade-in shadow-[0_0_15px_rgba(245,158,11,0.05)]">
+                    <p className="text-[10px] uppercase tracking-[0.3em] text-amber-400/60 mb-3">
+                      Segurança da Conta
+                    </p>
+                    <div className="space-y-3">
+                      <div>
+                        <label className="text-[9px] uppercase tracking-[0.2em] text-amber-200/50 block mb-1">Nova Senha</label>
+                        <div className="flex gap-2">
+                          <input
+                            type="password"
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            placeholder="••••••••"
+                            className="form-input !border-amber-500/20 focus:!border-amber-500/40 !bg-black/60"
+                          />
+                          <button
+                            type="button"
+                            disabled={!newPassword.trim()}
+                            onClick={() => {
+                              onProfileUpdate({ password: newPassword });
+                              setNewPassword("");
+                              setShowProfileEditor(false);
+                            }}
+                            className="rounded-full border border-amber-400/30 bg-amber-950/40 px-4 py-1 text-[9px] uppercase tracking-[0.2em] text-amber-100 transition hover:bg-amber-900/60 disabled:opacity-30"
+                          >
+                            atualizar
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 )}
               </>
             ) : (
@@ -1068,6 +1126,36 @@ export function SheetView({
                     <span className="glow-text text-sm font-semibold text-amber-300">
                       ¢{sheet.credits.toLocaleString()}
                     </span>
+                    {isMaster && (
+                      <div className="flex items-center gap-1.5 ml-2">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={creditChange}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/[^-0-9]/g, "");
+                            // Ensure only one minus sign at the start
+                            const sanitized = val.startsWith("-") 
+                              ? "-" + val.slice(1).replace(/-/g, "")
+                              : val.replace(/-/g, "");
+                            setCreditChange(sanitized);
+                          }}
+                          placeholder="0"
+                          className="h-6 w-14 rounded border border-green-500/25 bg-black/80 px-2 text-center text-[10px] text-green-100 outline-none focus:border-green-300/50"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const num = parseInt(creditChange) || 0;
+                            onCreditsChange(num);
+                            setCreditChange("");
+                          }}
+                          className="rounded-lg border border-amber-400/30 bg-amber-950/20 px-2 py-0.5 text-[9px] uppercase tracking-[0.1em] text-amber-300 transition hover:bg-amber-900/40 hover:border-amber-400/50"
+                        >
+                          aplicar
+                        </button>
+                      </div>
+                    )}
                     <div className="flex gap-2">
                       {!showInventoryPicker && (
                         <button
@@ -1080,6 +1168,19 @@ export function SheetView({
                           className="rounded-full border border-green-300/15 bg-black/40 px-3 py-1 text-[9px] uppercase tracking-[0.3em] text-green-300/50 transition hover:border-green-300/40 hover:text-green-200"
                         >
                           comprar
+                        </button>
+                      )}
+                      {isMaster && !showInventoryPicker && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowInventoryPicker(true);
+                            setInventorySearch("");
+                            setInventoryFilterType("todos");
+                          }}
+                          className="rounded-full border border-amber-400/25 bg-amber-950/20 px-3 py-1 text-[9px] uppercase tracking-[0.3em] text-amber-300 transition hover:border-amber-400/45 hover:bg-amber-900/30"
+                        >
+                          conceder
                         </button>
                       )}
                     </div>
@@ -1253,9 +1354,10 @@ export function SheetView({
                                   ¢{entry.price.toLocaleString()}
                                 </span>
                                 <SmallButton
-                                  label="comprar"
-                                  onClick={() => handleInventoryAdd(entry)}
-                                  disabled={!canAfford}
+                                  label={isMaster && showInventoryPicker ? "conceder" : "comprar"}
+                                  onClick={() => handleInventoryAdd(entry, isMaster)}
+                                  // No local condition to disable if isMaster is granting
+                                  disabled={!isMaster && !canAfford}
                                 />
                               </div>
                             </div>

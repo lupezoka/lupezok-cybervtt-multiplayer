@@ -308,7 +308,7 @@ export function VttAssetsView({
     setDeleteConfirmId(null);
   };
 
-  const handleTokenUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleTokenUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 3 * 1024 * 1024) {
@@ -321,34 +321,64 @@ export function VttAssetsView({
       if (tokenFileRef.current) tokenFileRef.current.value = "";
       return;
     }
+
     const reader = new FileReader();
-    reader.onload = (ev) => {
+    reader.onload = async (ev) => {
       const dataUrl = ev.target?.result as string;
       if (!dataUrl) return;
-      const newAsset: VttAsset = {
-        id: Math.random().toString(36).substring(2, 9),
-        type: "token",
-        name: tName.trim(),
-        imageSrc: dataUrl,
-        characterId: tCharacterId || undefined,
-        ownerHandle: tOwner.trim() || undefined,
-        permission: tPermission,
-        showBorder: tShowBorder,
-        size: tSize,
-      };
-      onVttUpdate((prev) => ({ ...prev, assets: [...(prev.assets || []), newAsset] }));
-      setTName(""); setTCharacterId(""); setTOwner(""); setTColor("#3b82f6"); setTPermission("gm-only");
-      setTShowBorder(false); setTSize(100);
+
+      const assetId = Math.random().toString(36).substring(2, 9);
+      
+      try {
+        // 1. Upload immediately to prevent Base64 from lingering in state
+        await fetch('/api/assets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ [assetId]: dataUrl })
+        });
+
+        // 2. We assume /uploads/[id].[ext] because that's how the API works
+        // But the API actually updates an internal index. The heartbeat sync 
+        // in use-portal-sync.ts is what usually replaces them.
+        // However, to be extra safe and immediate, we'll use the Base64 ONLY for the initial state
+        // but we'll mark it for immediate replacement if the API returned a URL.
+        // Actually, the API doesn't return the URL in the POST response currently.
+        // Let's check api/assets/route.ts again. It returns { success: true }.
+        
+        // Better: Fetch the assets index to get the new URL
+        const res = await fetch('/api/assets');
+        const index = await res.json();
+        const serverUrl = index[assetId] || dataUrl;
+
+        const newAsset: VttAsset = {
+          id: assetId,
+          type: "token",
+          name: tName.trim(),
+          imageSrc: serverUrl,
+          characterId: tCharacterId || undefined,
+          ownerHandle: tOwner.trim() || undefined,
+          permission: tPermission,
+          showBorder: tShowBorder,
+          size: tSize,
+        };
+
+        onVttUpdate((prev) => ({ ...prev, assets: [...(prev.assets || []), newAsset] }));
+        setTName(""); setTCharacterId(""); setTOwner(""); setTColor("#3b82f6"); setTPermission("gm-only");
+        setTShowBorder(false); setTSize(100);
+      } catch (err) {
+        console.error("Token upload failed:", err);
+        alert("Falha no upload do token.");
+      }
     };
     reader.readAsDataURL(file);
     if (tokenFileRef.current) tokenFileRef.current.value = "";
   };
 
-  const handleMapUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleMapUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      alert("Arquivo muito grande! Máximo permitido 5MB.");
+    if (file.size > 10 * 1024 * 1024) { // Increased to 10MB as we are now handling it better
+      alert("Arquivo muito grande! Máximo permitido 10MB.");
       if (mapFileRef.current) mapFileRef.current.value = "";
       return;
     }
@@ -357,20 +387,39 @@ export function VttAssetsView({
       if (mapFileRef.current) mapFileRef.current.value = "";
       return;
     }
+    
     const reader = new FileReader();
-    reader.onload = (ev) => {
+    reader.onload = async (ev) => {
       const dataUrl = ev.target?.result as string;
       if (!dataUrl) return;
-      const newAsset: VttAsset = {
-        id: Math.random().toString(36).substring(2, 9),
-        type: "map",
-        name: mName.trim(),
-        imageSrc: dataUrl,
-        hidden: mHidden,
-        permission: mPermission,
-      };
-      onVttUpdate((prev) => ({ ...prev, assets: [...(prev.assets || []), newAsset] }));
-      setMName(""); setMHidden(false); setMPermission("gm-only");
+
+      const assetId = Math.random().toString(36).substring(2, 9);
+
+      try {
+        await fetch('/api/assets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ [assetId]: dataUrl })
+        });
+
+        const res = await fetch('/api/assets');
+        const index = await res.json();
+        const serverUrl = index[assetId] || dataUrl;
+
+        const newAsset: VttAsset = {
+          id: assetId,
+          type: "map",
+          name: mName.trim(),
+          imageSrc: serverUrl,
+          hidden: mHidden,
+          permission: mPermission,
+        };
+        onVttUpdate((prev) => ({ ...prev, assets: [...(prev.assets || []), newAsset] }));
+        setMName(""); setMHidden(false); setMPermission("gm-only");
+      } catch (err) {
+        console.error("Map upload failed:", err);
+        alert("Falha no upload do mapa.");
+      }
     };
     reader.readAsDataURL(file);
     if (mapFileRef.current) mapFileRef.current.value = "";

@@ -20,31 +20,31 @@
           "key": "vida",
           "label": "Vida",
           "current": 64,
-          "max": 60
+          "max": 64
         },
         {
           "key": "sanidade",
           "label": "Sanidade",
-          "current": 11,
-          "max": 11
+          "current": 14,
+          "max": 14
         },
         {
           "key": "pe",
           "label": "Energia (PE)",
-          "current": 4,
-          "max": 12
+          "current": 24,
+          "max": 24
         },
         {
           "key": "pc",
           "label": "Cyberdefesa (PC)",
-          "current": 12,
-          "max": 12
+          "current": 15,
+          "max": 15
         },
         {
           "key": "pd",
           "label": "Defesa (PD)",
-          "current": 14,
-          "max": 14
+          "current": 15,
+          "max": 15
         },
         {
           "key": "cn",
@@ -58,7 +58,7 @@
         {
           "key": "vit",
           "label": "Vitalidade",
-          "value": 12
+          "value": 14
         },
         {
           "key": "agi",
@@ -68,7 +68,7 @@
         {
           "key": "int",
           "label": "Inteligencia",
-          "value": 1
+          "value": 7
         },
         {
           "key": "for",
@@ -76,7 +76,7 @@
           "value": 1
         }
       ],
-      "availableAttributePoints": 8,
+      "availableAttributePoints": 0,
       "skills": [
         {
           "name": "Combate",
@@ -340,20 +340,6 @@
           "description": "Reage primeiro em emboscadas urbanas. +1 em iniciativa."
         },
         {
-          "name": "Overdrive Neural",
-          "type": "ativa",
-          "peCost": 4,
-          "description": "Acelera processamento neural por 1 rodada. Dobra acoes."
-        },
-        {
-          "id": "ab-1",
-          "name": "Reflexo de Rua",
-          "type": "passiva",
-          "peCost": 0,
-          "description": "Reage primeiro em emboscadas urbanas. +1 em iniciativa."
-        },
-        {
-          "id": "ab-2",
           "name": "Overdrive Neural",
           "type": "ativa",
           "peCost": 4,
@@ -1244,6 +1230,207 @@
         "Combina bem com o circuito visual do HUD."
       ],
       "prompt": "Balancear suporte, dano e sobrecarga."
+    },
+    {
+      "handle": "npc",
+      "character": "NPC - Mestre",
+      "role": "NPC",
+      "status": "Novo operador",
+      "tone": "cyan",
+      "age": 20,
+      "origin": "Street",
+      "level": 1,
+      "reputation": {
+        "corp": 0,
+        "rua": 0,
+        "net": 0,
+        "militar": 0
+      },
+      "resources": [
+        {
+          "key": "vida",
+          "label": "Vida",
+          "current": 32,
+          "max": 32
+        },
+        {
+          "key": "sanidade",
+          "label": "Sanidade",
+          "current": 11,
+          "max": 11
+        },
+        {
+          "key": "pe",
+          "label": "Energia (PE)",
+          "current": 12,
+          "max": 12
+        },
+        {
+          "key": "pc",
+          "label": "Cyberdefesa (PC)",
+          "current": 6,
+          "max": 6
+        },
+        {
+          "key": "pd",
+          "label": "Defesa (PD)",
+          "current": 6,
+          "max": 6
+        },
+        {
+          "key": "cn",
+          "label": "Cap. Neural",
+          "current": 30,
+          "max": 30
+        }
+      ],
+      "sweetSpot": 20,
+      "stats": [
+        {
+          "key": "vit",
+          "label": "Vitalidade",
+          "value": 1
+        },
+        {
+          "key": "agi",
+          "label": "Agilidade",
+          "value": 1
+        },
+        {
+          "key": "int",
+          "label": "Inteligencia",
+          "value": 1
+        },
+        {
+          "key": "for",
+          "label": "Forca",
+          "value": 1
+        }
+      ],
+      "availableAttributePoints": 12,
+      "skills": [
+        {
+          "name": "Combate",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Defesa/Esquiva",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Pilotagem",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Hacking",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Atletismo",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Sobrevivencia",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Carisma",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Cyberseguranca",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Intimidacao",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Investigacao",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Percepcao",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Furtividade",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Dronagem",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Enganacao",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Mira",
+          "level": 0,
+          "diceCount": 0
+        },
+        {
+          "name": "Enfermagem",
+          "level": 0,
+          "diceCount": 0
+        }
+      ],
+      "knowledges": [
+        {
+          "name": "Medicina",
+          "acquired": false
+        },
+        {
+          "name": "Politica Corporativa",
+          "acquired": false
+        },
+        {
+          "name": "Streetwise",
+          "acquired": false
+        },
+        {
+          "name": "Militar",
+          "acquired": false
+        },
+        {
+          "name": "Engenharia",
+          "acquired": false
+        },
+        {
+          "name": "Tecnologia",
+          "acquired": false
+        },
+        {
+          "name": "Historia",
+          "acquired": false
+        },
+        {
+          "name": "Cultura",
+          "acquired": false
+        }
+      ],
+      "availableSkillPoints": 5,
+      "cyberware": [],
+      "inventory": [],
+      "credits": 500,
+      "abilities": [],
+      "notes": [],
+      "prompt": ""
     }
   ],
   "profiles": [
@@ -1290,6 +1477,15 @@
       "password": "444",
       "routeHint": "abre ficha da xuxu",
       "tone": "magenta",
+      "role": "player"
+    },
+    {
+      "handle": "npc",
+      "label": "NPC - teste",
+      "access": "Player / ficha dedicada",
+      "password": "123",
+      "routeHint": "abre ficha do npc",
+      "tone": "cyan",
       "role": "player"
     }
   ],
@@ -1950,25 +2146,25 @@
     }
   ],
   "vttState": {
-    "bgUrl": "asset-id:vtt-bg",
+    "bgUrl": "/uploads/vtt-bg.jpeg",
     "bgIsVideo": false,
     "maps": [
       {
         "id": "4m6wr33",
-        "url": "asset-id:map-4m6wr33",
+        "url": "/uploads/map-4m6wr33.jpeg",
         "isVideo": false,
-        "x": -698.3487449844629,
-        "y": -295.5799155062,
+        "x": -520.4301085740358,
+        "y": -490.1770214784285,
         "scale": 2.05,
         "rotation": 0,
         "name": "3"
       },
       {
         "id": "kfz5byt",
-        "url": "asset-id:map-kfz5byt",
+        "url": "/uploads/map-kfz5byt.jpeg",
         "isVideo": false,
-        "x": -4637.825276213995,
-        "y": -299.11585719882953,
+        "x": -4471.026554579219,
+        "y": -488.1530458575657,
         "scale": 2.05,
         "rotation": 0,
         "name": "l"
@@ -1977,38 +2173,50 @@
     "tokens": [
       {
         "id": "rih7ovj",
-        "x": -1960.259422360044,
-        "y": 362.5844363388315,
+        "x": -1901.9126435670064,
+        "y": 218.53854157983534,
         "label": "COMANDANTE SHEPARD - O HER",
         "size": 215,
         "color": "#3b82f6",
         "showBorder": false,
         "ownerHandle": "Mestre",
-        "imageSrc": "asset-id:token-rih7ovj",
+        "imageSrc": "/uploads/token-rih7ovj.png",
         "rotation": 0
       },
       {
         "id": "18nrcb0",
-        "x": -2078.5225731462738,
-        "y": 370.81878106337433,
+        "x": -2054.542716496203,
+        "y": 194.1613400536545,
         "label": "COMMANDER SHEPARD LONG NAME TEST",
         "size": 245,
         "color": "#3b82f6",
         "showBorder": false,
         "ownerHandle": "Mestre",
-        "imageSrc": "asset-id:token-18nrcb0",
+        "imageSrc": "/uploads/token-18nrcb0.png",
         "rotation": 0
       },
       {
         "id": "paicw3s",
-        "x": 222.9453440091031,
-        "y": 453.78502836060443,
+        "x": 857.2332728881033,
+        "y": 167.61592222560412,
         "label": "COMANDANTE SHEPARD - O HER",
         "size": 215,
         "color": "#3b82f6",
         "showBorder": false,
         "ownerHandle": "Mestre",
-        "imageSrc": "asset-id:token-paicw3s",
+        "imageSrc": "/uploads/token-paicw3s.png",
+        "rotation": 0
+      },
+      {
+        "id": "xhewud7",
+        "x": 427.96908793000034,
+        "y": 166.45125311000007,
+        "label": "COMANDANTE SHEPARD - O HER",
+        "size": 215,
+        "color": "#3b82f6",
+        "showBorder": false,
+        "ownerHandle": "Mestre",
+        "imageSrc": "/uploads/eavlceb.png",
         "rotation": 0
       }
     ],
@@ -2017,7 +2225,7 @@
         "id": "eavlceb",
         "type": "token",
         "name": "COMANDANTE SHEPARD - O HER",
-        "imageSrc": "asset-id:eavlceb",
+        "imageSrc": "/uploads/eavlceb.png",
         "permission": "gm-only",
         "showBorder": false,
         "size": 215,
@@ -2029,7 +2237,7 @@
         "id": "ghk0fx2",
         "type": "token",
         "name": "COMMANDER SHEPARD LONG NAME TEST",
-        "imageSrc": "asset-id:ghk0fx2",
+        "imageSrc": "/uploads/ghk0fx2.png",
         "permission": "gm-only",
         "showBorder": false,
         "size": 100
@@ -2038,7 +2246,7 @@
         "id": "myivtgh",
         "type": "map",
         "name": "3",
-        "imageSrc": "asset-id:myivtgh",
+        "imageSrc": "/uploads/myivtgh.jpeg",
         "hidden": false,
         "permission": "gm-only"
       },
@@ -2046,13 +2254,155 @@
         "id": "g2400zk",
         "type": "map",
         "name": "l",
-        "imageSrc": "asset-id:g2400zk",
+        "imageSrc": "/uploads/g2400zk.jpeg",
         "hidden": false,
         "permission": "gm-only"
       }
     ],
     "bgScale": 1,
     "bgX": 452.16094477469346,
-    "bgY": -347.6562572216652
+    "bgY": -347.6562572216652,
+    "rollLog": [
+      {
+        "total": 9,
+        "results": [
+          9
+        ],
+        "modifier": 0,
+        "notation": "d20",
+        "label": "MESTRE: D20",
+        "time": "19:47"
+      },
+      {
+        "total": 3,
+        "results": [
+          3
+        ],
+        "modifier": 0,
+        "notation": "d6",
+        "label": "MESTRE: D6",
+        "time": "19:21"
+      },
+      {
+        "total": 19,
+        "results": [
+          19
+        ],
+        "modifier": 0,
+        "notation": "d20",
+        "label": "MESTRE: D20",
+        "time": "19:21"
+      },
+      {
+        "total": 83,
+        "results": [
+          83
+        ],
+        "modifier": 0,
+        "notation": "d100",
+        "label": "MESTRE: D100",
+        "time": "18:58"
+      },
+      {
+        "total": 8,
+        "results": [
+          8
+        ],
+        "modifier": 0,
+        "notation": "d20",
+        "label": "MESTRE: D20",
+        "time": "18:58"
+      },
+      {
+        "total": 16,
+        "results": [
+          16
+        ],
+        "modifier": 0,
+        "notation": "d20",
+        "label": "npc: D20",
+        "time": "18:46"
+      },
+      {
+        "total": 19,
+        "results": [
+          19
+        ],
+        "modifier": 0,
+        "notation": "d20",
+        "label": "npc: D20",
+        "time": "18:24"
+      },
+      {
+        "total": 3,
+        "results": [
+          3
+        ],
+        "modifier": 0,
+        "notation": "d4",
+        "label": "npc: D4",
+        "time": "16:38"
+      },
+      {
+        "total": 3,
+        "results": [
+          3
+        ],
+        "modifier": 0,
+        "notation": "d4",
+        "label": "dante: D4",
+        "time": "16:37"
+      },
+      {
+        "total": 18,
+        "results": [
+          18
+        ],
+        "modifier": 0,
+        "notation": "d20",
+        "label": "xuxu: D20",
+        "time": "16:36"
+      },
+      {
+        "total": 5,
+        "results": [
+          5
+        ],
+        "modifier": 0,
+        "notation": "d20",
+        "label": "pacheco: D20",
+        "time": "16:26"
+      },
+      {
+        "total": 6,
+        "results": [
+          6
+        ],
+        "modifier": 0,
+        "notation": "d20",
+        "label": "xuxu: D20",
+        "time": "16:25"
+      },
+      {
+        "total": 63,
+        "results": [
+          63
+        ],
+        "modifier": 0,
+        "notation": "d100",
+        "label": "pacheco: D100",
+        "time": "16:20"
+      },
+      {
+        "total": 19,
+        "results": [
+          19
+        ],
+        "modifier": 0,
+        "notation": "d20",
+        "label": "pacheco: D20",
+        "time": "16:17"
+      }
+    ]
   }
 }
