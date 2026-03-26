@@ -32,6 +32,7 @@ export function CyberPortal() {
     connect, logout,
     handleExportBackup, handleImportBackup,
     broadcast,
+    assetCache,
     ...mutations
   } = useCyberPortal();
 
@@ -133,6 +134,7 @@ export function CyberPortal() {
                 handleExportBackup={handleExportBackup}
                 handleImportBackup={handleImportBackup}
                 broadcast={broadcast}
+                assetCache={assetCache}
               />
             </main>
           </>
@@ -161,6 +163,7 @@ function PortalViewContent({
   handleExportBackup,
   handleImportBackup,
   broadcast,
+  assetCache,
 }: any) {
   switch (view) {
     case "dashboard":
@@ -279,6 +282,7 @@ function PortalViewContent({
           vttState={vttState}
           onVttUpdate={setVttState}
           broadcast={broadcast}
+          assetCache={assetCache}
         />
       );
 

@@ -70,12 +70,18 @@ export function useCyberPortal() {
     // Automatically strip assets from messages before broadcasting
     const { stripped, map } = extractAssets(msg, assetCacheRef.current);
     assetCacheRef.current = { ...assetCacheRef.current, ...map };
+    
+    // Include new assets in the payload if any were extracted
+    const finalPayload = { ...stripped };
+    if (Object.keys(map).length > 0) {
+      (finalPayload as any).assets = map;
+    }
 
     if (channelRef.current) {
       channelRef.current.send({
         type: 'broadcast',
         event: 'mesa-update',
-        payload: stripped
+        payload: finalPayload
       });
     }
   }, []);
@@ -90,6 +96,11 @@ export function useCyberPortal() {
   });
 
   const handleMessage = useCallback((msg: any) => {
+    // Consistently update asset cache from any message that includes assets
+    if (msg.assets) {
+      assetCacheRef.current = { ...assetCacheRef.current, ...msg.assets };
+    }
+
     switch (msg.type) {
       case "full-sync":
         setSheets(msg.data.sheets);
@@ -206,6 +217,18 @@ export function useCyberPortal() {
       case "vtt-token-delete":
         setVttState((prev: any) => ({ ...prev, tokens: prev.tokens.filter((t: any) => t.id !== msg.id) }));
         break;
+      case "vtt-token-resize":
+        setVttState((prev: any) => ({
+          ...prev,
+          tokens: prev.tokens.map((t: any) => (t.id === msg.id ? { ...t, size: msg.size } : t))
+        }));
+        break;
+      case "vtt-token-rotate":
+        setVttState((prev: any) => ({
+          ...prev,
+          tokens: prev.tokens.map((t: any) => (t.id === msg.id ? { ...t, rotation: msg.rotation } : t))
+        }));
+        break;
       case "vtt-map-move":
         setVttState((prev: any) => ({
           ...prev,
@@ -217,6 +240,18 @@ export function useCyberPortal() {
         break;
       case "vtt-map-delete":
         setVttState((prev: any) => ({ ...prev, maps: prev.maps.filter((m: any) => m.id !== msg.id) }));
+        break;
+      case "vtt-map-resize":
+        setVttState((prev: any) => ({
+          ...prev,
+          maps: prev.maps.map((m: any) => (m.id === msg.id ? { ...m, scale: msg.scale } : m))
+        }));
+        break;
+      case "vtt-map-rotate":
+        setVttState((prev: any) => ({
+          ...prev,
+          maps: prev.maps.map((m: any) => (m.id === msg.id ? { ...m, rotation: msg.rotation } : m))
+        }));
         break;
       case "vtt-roll-add":
         setVttState((prev: any) => ({

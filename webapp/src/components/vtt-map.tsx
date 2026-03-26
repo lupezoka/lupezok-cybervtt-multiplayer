@@ -17,12 +17,14 @@ export function VttMap({
   vttState,
   onVttUpdate,
   broadcast,
+  assetCache,
 }: {
   isMaster: boolean;
   handle: string;
   vttState: VttState;
   onVttUpdate: React.Dispatch<React.SetStateAction<VttState>>;
   broadcast: (msg: any) => void;
+  assetCache?: Record<string, string>;
 }) {
   const {
     containerRef,
@@ -175,6 +177,7 @@ export function VttMap({
                   }
                 }}
                 onDragEnd={handleMapDragEnd}
+                assetCache={assetCache}
               />
             ))}
 
@@ -189,6 +192,7 @@ export function VttMap({
                 onClick={() => setSelectedTokenId(token.id)}
                 onDragEnd={handleTokenDragEnd}
                 onTokenDelete={handleTokenDelete}
+                assetCache={assetCache}
               />
             ))}
           </Layer>

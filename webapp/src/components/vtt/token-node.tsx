@@ -14,10 +14,15 @@ interface TokenNodeProps {
   onClick: () => void;
   onDragEnd: (id: string, e: KonvaEventObject<DragEvent>) => void;
   onTokenDelete: (id: string) => void;
+  assetCache?: Record<string, string>;
 }
 
-export function TokenNode({ token, isMaster, currentHandle, isSelected, onClick, onDragEnd }: TokenNodeProps) {
-  const [img] = useImage(token.imageSrc || "", undefined);
+export function TokenNode({ token, isMaster, currentHandle, isSelected, onClick, onDragEnd, assetCache }: TokenNodeProps) {
+  const displayUrl = token.imageSrc?.startsWith("asset-id:") 
+    ? (assetCache?.[token.imageSrc.replace("asset-id:", "")] || "")
+    : (token.imageSrc || "");
+    
+  const [img] = useImage(displayUrl, undefined);
 
   return (
     <Group

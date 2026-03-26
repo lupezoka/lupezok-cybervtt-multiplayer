@@ -13,6 +13,7 @@ interface MapNodeProps {
   isSelected: boolean;
   onClick: (e: KonvaEventObject<MouseEvent | TouchEvent>) => void;
   onDragEnd: (id: string, e: KonvaEventObject<DragEvent>) => void;
+  assetCache?: Record<string, string>;
 }
 
 export function MapNode({
@@ -20,9 +21,14 @@ export function MapNode({
   isMaster,
   isSelected,
   onClick,
-  onDragEnd
+  onDragEnd,
+  assetCache
 }: MapNodeProps) {
-  const [img, status] = useImage(map.isVideo ? "" : map.url, undefined);
+  const displayUrl = map.url?.startsWith("asset-id:")
+    ? (assetCache?.[map.url.replace("asset-id:", "")] || "")
+    : (map.url || "");
+
+  const [img, status] = useImage(map.isVideo ? "" : displayUrl, undefined);
 
   if (map.isVideo) {
     return (
