@@ -175,6 +175,7 @@ function MapEditModal({
 }) {
   const [name, setName] = useState(asset.name);
   const [hidden, setHidden] = useState(asset.hidden || false);
+  const [isVideo, setIsVideo] = useState(asset.isVideo || false);
   const [permission, setPermission] = useState<VttAssetPermission>(asset.permission || "gm-only");
 
   return (
@@ -186,9 +187,13 @@ function MapEditModal({
 
         <div className="space-y-4">
           {/* Preview */}
-          <div className="aspect-video rounded-lg overflow-hidden border border-amber-500/20 bg-black/60">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={asset.imageSrc} alt={name} className="w-full h-full object-cover opacity-70" />
+          <div className="aspect-video rounded-lg overflow-hidden border border-amber-500/20 bg-black/60 flex items-center justify-center">
+            {isVideo ? (
+              <span className="text-4xl">🎬</span>
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={asset.imageSrc} alt={name} className="w-full h-full object-cover opacity-70" />
+            )}
           </div>
 
           <div>
@@ -231,11 +236,29 @@ function MapEditModal({
               {hidden ? "🔒 Oculto para players" : "👁 Visível para players"}
             </span>
           </label>
+
+          <label className="flex items-center gap-3 cursor-pointer select-none group">
+            <div
+              onClick={() => setIsVideo(!isVideo)}
+              className={`w-10 h-5 rounded-full transition-colors relative ${
+                isVideo ? "bg-cyan-600" : "bg-black border border-white/10"
+              }`}
+            >
+              <div
+                className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${
+                  isVideo ? "left-5" : "left-0.5"
+                }`}
+              />
+            </div>
+            <span className="text-sm text-cyan-200/80">
+              {isVideo ? "🎬 Identificado como Vídeo" : "🖼 Identificado como Imagem"}
+            </span>
+          </label>
         </div>
 
         <div className="flex gap-3 mt-6">
           <button
-            onClick={() => onSave({ ...asset, name, hidden, permission })}
+            onClick={() => onSave({ ...asset, name, hidden, permission, isVideo })}
             className="flex-1 py-2 bg-amber-700/60 hover:bg-amber-600/80 border border-amber-500/50 text-amber-100 font-bold uppercase tracking-widest rounded text-xs transition"
           >
             Salvar
@@ -761,13 +784,17 @@ export function VttAssetsView({
                       className="group relative bg-black/40 border border-amber-500/10 rounded-xl overflow-hidden hover:border-amber-500/40 transition"
                     >
                       {/* Thumbnail */}
-                      <div className="aspect-video bg-black relative">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={asset.imageSrc}
-                          alt={asset.name}
-                          className="w-full h-full object-cover opacity-70 group-hover:opacity-90 transition"
-                        />
+                      <div className="aspect-video bg-black relative flex items-center justify-center">
+                        {asset.isVideo ? (
+                          <span className="text-4xl opacity-40 group-hover:opacity-60 transition">🎬</span>
+                        ) : (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={asset.imageSrc}
+                            alt={asset.name}
+                            className="w-full h-full object-cover opacity-70 group-hover:opacity-90 transition"
+                          />
+                        )}
                         {/* Badges */}
                         <div className="absolute top-2 left-2 flex gap-1 flex-wrap">
                           {asset.hidden && (
