@@ -188,7 +188,7 @@ export function useVttLogic({
     const newMap: VttMapLayer = {
       id: Math.random().toString(36).substring(2, 9),
       url: asset.imageSrc,
-      isVideo: false,
+      isVideo: !!asset.isVideo,
       x: Math.abs(stagePos.x) / stageScale,
       y: Math.abs(stagePos.y) / stageScale,
       scale: 1,

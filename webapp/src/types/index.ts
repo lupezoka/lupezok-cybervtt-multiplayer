@@ -175,6 +175,7 @@ export type VttAsset = {
   size?: number;
   hidden?: boolean;
   permission: VttAssetPermission;
+  isVideo?: boolean;
 };
 
 export type VttToken = {

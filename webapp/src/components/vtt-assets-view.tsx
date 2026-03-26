@@ -413,6 +413,7 @@ export function VttAssetsView({
           imageSrc: serverUrl,
           hidden: mHidden,
           permission: mPermission,
+          isVideo: file.type.startsWith("video/"),
         };
         onVttUpdate((prev) => ({ ...prev, assets: [...(prev.assets || []), newAsset] }));
         setMName(""); setMHidden(false); setMPermission("gm-only");
@@ -772,6 +773,11 @@ export function VttAssetsView({
                           {asset.hidden && (
                             <span className="bg-red-900/80 border border-red-500/50 text-red-300 text-[8px] uppercase tracking-widest px-1.5 py-0.5 rounded">
                               🔒 Oculto
+                            </span>
+                          )}
+                          {asset.isVideo && (
+                            <span className="bg-cyan-900/80 border border-cyan-500/50 text-cyan-300 text-[8px] uppercase tracking-widest px-1.5 py-0.5 rounded">
+                              🎬 Video
                             </span>
                           )}
                           <span

@@ -39,8 +39,14 @@ export function AcervoPanel({
                 onClick={() => { spawnAssetMap(map); setAcervoType(null); }}
                 className="cursor-pointer group relative aspect-video bg-black rounded-lg border border-amber-500/30 overflow-hidden hover:border-amber-400 transition"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={map.imageSrc} alt={map.name} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition" />
+                {map.isVideo ? (
+                  <div className="w-full h-full flex items-center justify-center bg-black/40">
+                    <span className="text-2xl opacity-40 group-hover:opacity-80 transition">🎬</span>
+                  </div>
+                ) : (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={map.imageSrc} alt={map.name} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition" />
+                )}
                 <div className="absolute inset-0 flex flex-col justify-end p-1.5 bg-gradient-to-t from-black/90 to-transparent">
                   <span className="text-[9px] text-white font-bold truncate">{map.name}</span>
                   {map.hidden && (
