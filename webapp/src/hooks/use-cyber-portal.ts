@@ -80,7 +80,7 @@ export function useCyberPortal() {
     }
   }, []);
 
-  const mutations = usePortalMutations({
+  const { mutations: portalMutations, actions: portalActions } = usePortalMutations({
     sheets, setSheets,
     profiles, setProfiles,
     hudEvents, setHudEvents,
@@ -102,28 +102,64 @@ export function useCyberPortal() {
         setHudEvents((prev) => [msg.event as HudEvent, ...prev]);
         break;
       case "stat-change":
-        mutations.onStatChange(msg.handle, msg.key as StatKey, msg.delta as number);
+        portalActions.applyStatChange(msg.handle, msg.key as StatKey, msg.delta as number);
         break;
       case "resource-change":
-        mutations.onResourceChange(msg.handle, msg.resource as ResourceKey, msg.delta as number, msg.allowOverflow);
+        portalActions.applyResourceChange(msg.handle, msg.resource as ResourceKey, msg.delta as number, msg.allowOverflow);
         break;
       case "skill-change":
-        mutations.onSkillChange(msg.handle, msg.skillName, msg.delta as number);
+        portalActions.applySkillChange(msg.handle, msg.skillName, msg.delta as number);
         break;
       case "knowledge-change":
-        mutations.onKnowledgeChange(msg.handle, msg.knowledgeName, msg.acquired as boolean);
+        portalActions.applyKnowledgeChange(msg.handle, msg.knowledgeName, msg.acquired as boolean);
         break;
       case "reputation-change":
-        mutations.onReputationChange(msg.handle, msg.key as keyof Reputation, msg.delta as number);
+        portalActions.applyReputationChange(msg.handle, msg.key as keyof Reputation, msg.delta as number);
         break;
       case "cyberware-install":
-        mutations.onCyberwareInstall(msg.handle, msg.trackingCode);
+        portalActions.applyCyberwareInstall(msg.handle, msg.trackingCode);
         break;
       case "cyberware-remove":
-        mutations.onCyberwareRemove(msg.handle, msg.trackingCode);
+        portalActions.applyCyberwareRemove(msg.handle, msg.trackingCode);
         break;
       case "sheet-update":
-        mutations.onSheetUpdate(msg.handle, msg.fields as Partial<PlayerSheet>);
+        portalActions.applySheetUpdate(msg.handle, msg.fields as Partial<PlayerSheet>);
+        break;
+      case "credits-change":
+        portalActions.applyCreditsChange(msg.handle, msg.delta as number);
+        break;
+      case "inventory-add":
+        portalActions.applyInventoryAddItem(msg.handle, msg.item, msg.quantity);
+        break;
+      case "inventory-remove":
+        portalActions.applyInventoryRemoveItem(msg.handle, msg.trackingCode, msg.quantity);
+        break;
+      case "reset-stats":
+        portalActions.applyResetStats(msg.handle);
+        break;
+      case "cromos-create":
+        setCromosItems((prev) => [...prev, msg.item as CromosEntry]);
+        break;
+      case "cromos-update":
+        setCromosItems((prev) => prev.map((c) => (c.trackingCode === msg.trackingCode ? { ...c, ...msg.fields } : c)));
+        break;
+      case "cromos-delete":
+        setCromosItems((prev) => prev.filter((c) => c.trackingCode !== msg.trackingCode));
+        break;
+      case "ability-create":
+        setAbilitiesItems((prev) => [...prev, msg.ability as Ability]);
+        break;
+      case "ability-update":
+        setAbilitiesItems((prev) => prev.map((a) => (a.id === msg.id ? { ...a, ...msg.fields } : a)));
+        break;
+      case "ability-delete":
+        setAbilitiesItems((prev) => prev.filter((a) => a.id !== msg.id));
+        break;
+      case "ability-assign":
+        portalActions.applyAbilityAssign(msg.handle, msg.abilityId);
+        break;
+      case "ability-remove":
+        portalActions.applyAbilityRemove(msg.handle, msg.abilityId);
         break;
       case "player-create":
         setProfiles((prev) => [...prev, msg.profile as LoginProfile]);
@@ -195,7 +231,7 @@ export function useCyberPortal() {
         }
         break;
     }
-  }, [activeHandle, mutations, profiles, setSheets, setProfiles, setHudEvents, setCromosItems, setAbilitiesItems, setVttState]);
+  }, [activeHandle, portalActions, profiles, setSheets, setProfiles, setHudEvents, setCromosItems, setAbilitiesItems, setVttState]);
 
   const { serverSynced } = usePortalSync({
     isLoaded,
@@ -290,6 +326,7 @@ export function useCyberPortal() {
     handleExportBackup, handleImportBackup,
     broadcast,
     assetCache: assetCacheRef.current,
-    ...mutations
+    ...portalMutations,
+    ...portalActions
   };
 }
