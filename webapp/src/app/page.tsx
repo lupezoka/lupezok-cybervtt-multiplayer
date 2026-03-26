@@ -1,10 +1,3 @@
-import { Suspense } from "react";
-import { CyberPortal } from "@/components/cyber-portal";
-
 export default function Home() {
-  return (
-    <Suspense fallback={null}>
-      <CyberPortal />
-    </Suspense>
-  );
+  return <h1>Teste de Conexão: Build OK (v15)</h1>;
 }
