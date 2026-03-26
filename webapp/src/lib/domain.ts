@@ -7,7 +7,7 @@ import type {
   LoginResult,
   ResourceKey,
   User,
-} from "@/types";
+} from "@/types/domain";
 
 export function findUserByCredentials(
   state: DomainState,

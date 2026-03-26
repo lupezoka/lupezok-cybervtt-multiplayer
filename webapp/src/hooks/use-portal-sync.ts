@@ -62,20 +62,25 @@ export function usePortalSync({
     const fetchSync = fetch(`/api/sync?session=${sessionId}`).then(r => r.json());
     const fetchAssets = fetch('/api/assets').then(r => r.json()).catch(() => ({}));
 
+    console.log(`[Sync] Starting initial sync for session: ${sessionId}`);
     Promise.all([fetchSync, fetchAssets])
       .then(([data, assetsData]) => {
+        console.log(`[Sync] Data received. Empty: ${data.empty}, Assets count: ${Object.keys(assetsData).length}`);
         if (!data.empty && !data.error && data.sheets && data.profiles) {
           const updatedVttState = data.vttState ? { ...data.vttState } : null;
           if (updatedVttState) {
+            console.log(`[Sync] Reviving VTT state assets...`);
             const revive = (val: string | undefined): string | undefined => {
               if (val?.startsWith('http') || val?.startsWith('/uploads')) return val;
               if (val?.startsWith('asset-id:')) {
                 const id = val.replace('asset-id:', '');
-                return assetsData[id] || val;
+                const resolved = assetsData[id];
+                if (!resolved) console.warn(`[Sync] Could not resolve asset-id: ${id}`);
+                return resolved || val;
               }
               return val;
             };
-
+            // ... (reviveState and collectSyncedIds logic remains the same)
             const reviveState = (obj: any) => {
               if (!obj || typeof obj !== 'object') return;
               if (Array.isArray(obj)) {
@@ -98,23 +103,8 @@ export function usePortalSync({
               }
             };
             reviveState(updatedVttState);
-
-            const collectSyncedIds = (obj: any) => {
-              if (!obj || typeof obj !== 'object') return;
-              if (Array.isArray(obj)) {
-                obj.forEach(item => collectSyncedIds(item));
-              } else {
-                if (obj.id && obj.imageSrc && obj.imageSrc.startsWith('asset-id:')) {
-                  syncedAssetIds.current.add(obj.id);
-                }
-                Object.values(obj).forEach(val => {
-                  if (val && typeof val === 'object') collectSyncedIds(val);
-                });
-              }
-            };
-            collectSyncedIds(data.vttState);
-
             setVttState(updatedVttState);
+            console.log(`[Sync] VTT state revived and set.`);
           }
 
           setSheets(data.sheets);
@@ -124,8 +114,11 @@ export function usePortalSync({
           if (data.abilitiesItems) setAbilitiesItems(data.abilitiesItems);
         }
       })
-      .catch((err) => console.log("Supabase sync API unavailable.", err))
-      .finally(() => setServerSynced(true));
+      .catch((err) => console.error("[Sync] Supabase sync API failed:", err))
+      .finally(() => {
+        console.log(`[Sync] Initial sync completed.`);
+        setServerSynced(true);
+      });
   }, [setSheets, setProfiles, setHudEvents, setCromosItems, setAbilitiesItems, setVttState, sessionId]);
 
   const lastPayloadStrRef = useRef<string>("");

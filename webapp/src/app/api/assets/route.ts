@@ -2,8 +2,27 @@ import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 
 export async function GET() {
-  // Opcional: retornar um índice de assets se necessário
-  return NextResponse.json({});
+  try {
+    const { data, error } = await supabase.storage
+      .from('vtt-assets')
+      .list();
+
+    if (error) throw error;
+
+    const index: Record<string, string> = {};
+    for (const file of data || []) {
+      const id = file.name.split('.')[0];
+      const { data: { publicUrl } } = supabase.storage
+        .from('vtt-assets')
+        .getPublicUrl(file.name);
+      index[id] = publicUrl;
+    }
+
+    return NextResponse.json(index);
+  } catch (e) {
+    console.error('Asset list error:', e);
+    return NextResponse.json({ error: 'Failed to list assets' }, { status: 500 });
+  }
 }
 
 export async function POST(req: Request) {
