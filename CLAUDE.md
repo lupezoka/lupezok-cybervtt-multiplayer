@@ -1,88 +1,49 @@
-# CLAUDE.md
+# webapp — Technical Context
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Product requirements: `docs/prd.md`
 
-## Project Overview
+## Stack
+- Next.js 16 (App Router) + React 19 + TypeScript 5
+- Tailwind CSS v4 (via `@tailwindcss/postcss`)
+- No external component library; UI is built in-house
 
-**Neural Link** — webapp de RPG de mesa cyberpunk que substitui o fluxo antigo em Google Sheets. Permite login de jogadores, visualização de fichas, dashboard do mestre e HUD de eventos de sessão. O projeto é gerenciado pelo framework Synkra AIOX (v5.0.3).
-
-Idioma do projeto: Português.
-
-### Origem
-
-O sistema original rodava em Google Apps Script + Google Sheets (código de referência em `Docs/`). A webapp é a migração para uma stack web moderna.
-
-## Webapp Commands
-
-Todos os comandos da webapp rodam de `webapp/`:
-
-```bash
-npm run dev       # Dev server (Next.js)
-npm run build     # Production build
-npm run lint      # ESLint
-npm start         # Start production server
-```
-
-Não há script de typecheck configurado ainda. Para rodar manualmente:
-```bash
-npx tsc --noEmit
-```
-
-## Tech Stack
-
-- **Next.js 16** (App Router) + **React 19** + **TypeScript 5**
-- **Tailwind CSS v4** (via `@tailwindcss/postcss`)
-- UI construída in-house, sem biblioteca de componentes externa
-- Estética visual cyberpunk obrigatória (terminal, glow, scanlines, CRT)
+## Path Aliases
+- `@/*` → `./src/*` (configured in `tsconfig.json`)
 
 ## Architecture
-
-### Navegação por estado (Single-Page)
-
-A app usa client-side view switching via estado React — **não há rotas separadas por view**. O componente `CyberPortal` (`src/components/cyber-portal.tsx`) gerencia o estado `PortalView` que pode ser: `"login" | "dashboard" | "sheet" | "hud"`.
+Single-page app with client-side view switching (no per-view routes).
 
 ```
-src/app/page.tsx              → renderiza CyberPortal
-src/components/cyber-portal.tsx → gerencia estado de view e autenticação
-src/components/login-view.tsx   → tela de login (boot sequence cyberpunk)
-src/components/dashboard-view.tsx → roster de jogadores + resumo da sessão (GM only)
-src/components/sheet-view.tsx   → ficha do personagem (stats, resources, notes)
-src/components/hud-view.tsx     → feed de eventos + controles rápidos (GM only)
-src/components/cyber-ui.tsx     → design system (Panel, Pill, Avatar, MetricCard, ProgressMeter, etc.)
+src/app/page.tsx              → renders CyberPortal
+src/components/cyber-portal.tsx → manages view state (login, dashboard, sheet, hud)
+src/components/cyber-ui.tsx     → shared UI primitives (cyberpunk design system)
+src/components/login-view.tsx
+src/components/dashboard-view.tsx
+src/components/sheet-view.tsx
+src/components/hud-view.tsx
 ```
 
-### Fluxo de autenticação
+## Domain Layer
+- Types: `src/types/domain.ts` (re-exported via `src/types/index.ts`)
+- Mocks: `src/lib/mock-data.ts` (profiles, sheets, events — to be replaced by real persistence)
+- Helpers: `src/lib/domain.ts` (pure functions, future migration points)
 
-Login mock com perfis hardcoded em `src/lib/mock-data.ts`. O mestre (`role: "master"`) vai para o Dashboard; jogadores vão direto para sua ficha.
+## Key Types
+- `UserRole`: `"ADMIN" | "GM" | "PLAYER"`
+- `PortalView`: defined in `mock-data.ts` — controls which view CyberPortal renders
+- `CharacterSheet`, `Campaign`, `HudEvent`: core domain entities
 
-### Camada de domínio
+## Known Tech Debt
+- Mock layer uses `role: "master"` string while domain types define `UserRole: "GM"` — alignment pending
+- `PortalView` type lives in `mock-data.ts` instead of `src/types/`
 
-Existem **duas camadas paralelas** (tech debt conhecida):
+## Scripts
+- `npm run dev` — start dev server
+- `npm run build` — production build
+- `npm run lint` — ESLint
+- No typecheck script configured yet
 
-| Camada | Arquivos | Estado |
-|--------|----------|--------|
-| **Mock (em uso)** | `src/lib/mock-data.ts` | Usada pelo UI — tipos como `LoginProfile`, `PlayerSheet`, `Tone`, `PortalView` |
-| **Domain (preparada)** | `src/types/domain.ts` + `src/lib/domain.ts` | Tipos formais (`User`, `Campaign`, `CharacterSheet`, `HudEvent`, `DomainState`) + funções puras — pronta para substituir os mocks |
-
-A mock layer usa `role: "master"` enquanto a domain layer usa `UserRole: "GM"` — alinhamento pendente.
-
-### Jogadores da mesa
-
-5 perfis: **mestre** (GM), **pacheco** (Fixer), **dante** (Infiltrador), **emmy** (Analista), **xuxu** (Suporte).
-
-### Path Aliases
-
-`@/*` → `./src/*` (configurado em `tsconfig.json`)
-
-## Referência do sistema original (Docs/)
-
-- `Docs/code.gs/` — Backend em Google Apps Script (login, manipulação de atributos, cura/dano)
-- `Docs/cyberdeck.html .../` — Tela de login com estética CRT/terminal
-- `Docs/hud.html .../` — HUD de hacking que o mestre ativa como evento na sessão
-
-## Convenções
-
-- Estética cyberpunk é regra — sem styling genérico de dashboard
-- Imports absolutos via `@/`
-- Tipos de domínio em `src/types/`, componentes de view em `src/components/`
-- Conventional commits: `feat:`, `fix:`, `docs:`, `chore:` com ref de story quando aplicável
+## Conventions
+- Preserve cyberpunk visual language; no generic dashboard styling
+- Absolute imports via `@/` prefix
+- All domain types in `src/types/`, all view components in `src/components/`
