@@ -1,11 +1,14 @@
+/**
+ * use-cyber-portal.ts - Git Push Test Comment
+ */
 import { useState, useCallback, useEffect, useRef } from "react";
-import { 
-  type PortalView, 
-  type LoginProfile, 
-  type PlayerSheet, 
-  type HudEvent, 
-  type CromosEntry, 
-  type Ability, 
+import {
+  type PortalView,
+  type LoginProfile,
+  type PlayerSheet,
+  type HudEvent,
+  type CromosEntry,
+  type Ability,
   type VttState,
   type Tone,
   hudFeed,
@@ -52,7 +55,7 @@ export function useCyberPortal() {
     })),
     "rpg_sheets"
   );
-  
+
   const [hudEvents, setHudEvents, hudLoaded] = useStickyState<HudEvent[]>([...hudFeed], "rpg_hudEvents");
   const [cromosItems, setCromosItems, cromosLoaded] = useStickyState<CromosEntry[]>([...cromosDatabase], "rpg_cromosItems");
   const [abilitiesItems, setAbilitiesItems, abilitiesLoaded] = useStickyState<Ability[]>([...abilitiesDatabase], "rpg_abilitiesItems");
@@ -67,7 +70,7 @@ export function useCyberPortal() {
     // Automatically strip assets from messages before broadcasting
     const { stripped, map } = extractAssets(msg, assetCacheRef.current);
     assetCacheRef.current = { ...assetCacheRef.current, ...map };
-    
+
     if (channelRef.current) {
       channelRef.current.send({
         type: 'broadcast',

@@ -78,7 +78,9 @@ export function usePortalMutations({
     setSheets((prev) => prev.map((s) => (s.handle === handle ? updater(s) : s)));
   }, [setSheets]);
 
-  const onStatChange = useCallback((handle: string, key: StatKey, delta: number) => {
+  // --- ACTIONS (Local State Updates Only) ---
+
+  const applyStatChange = useCallback((handle: string, key: StatKey, delta: number) => {
     updateSheet(handle, (sheet) => {
       const currentSum = sheet.stats.reduce((sum, s) => sum + s.value, 0);
       const budget = deriveTotalAttributeBudget(sheet.level);
@@ -100,10 +102,9 @@ export function usePortalMutations({
         resources: getNewResources(sheet.resources, vit, agi, int, sheet.level, sheet.cyberware),
       };
     });
-    broadcast({ type: "stat-change", handle, key, delta });
-  }, [updateSheet, broadcast]);
+  }, [updateSheet]);
 
-  const onResourceChange = useCallback((handle: string, resource: ResourceKey, delta: number, allowOverflow: boolean = false) => {
+  const applyResourceChange = useCallback((handle: string, resource: ResourceKey, delta: number, allowOverflow: boolean = false) => {
     updateSheet(handle, (sheet) => ({
       ...sheet,
       resources: sheet.resources.map((r) => {
@@ -111,10 +112,9 @@ export function usePortalMutations({
         return r.key === resource ? { ...r, current: Math.max(0, newCurrent) } : r;
       }),
     }));
-    broadcast({ type: "resource-change", handle, resource, delta, allowOverflow });
-  }, [updateSheet, broadcast]);
+  }, [updateSheet]);
 
-  const onSkillChange = useCallback((handle: string, skillName: string, delta: number) => {
+  const applySkillChange = useCallback((handle: string, skillName: string, delta: number) => {
     updateSheet(handle, (sheet) => {
       const skillSum = sheet.skills.reduce((sum, s) => sum + s.level, 0);
       const budget = deriveTotalSkillBudget(sheet.level);
@@ -133,10 +133,9 @@ export function usePortalMutations({
         availableSkillPoints: deriveAvailableSkillPoints(sheet.level, newSkills.reduce((sum, s) => sum + s.level, 0)),
       };
     });
-    broadcast({ type: "skill-change", handle, skillName, delta });
-  }, [updateSheet, broadcast]);
+  }, [updateSheet]);
 
-  const onKnowledgeChange = useCallback((handle: string, knowledgeName: string, acquired: boolean) => {
+  const applyKnowledgeChange = useCallback((handle: string, knowledgeName: string, acquired: boolean) => {
     updateSheet(handle, (sheet) => {
       const intValue = sheet.stats.find(s => s.key === "int")?.value || 0;
       const maxSlots = 1 + Math.floor(intValue / 5);
@@ -149,18 +148,16 @@ export function usePortalMutations({
       );
       return { ...sheet, knowledges: newKnowledges };
     });
-    broadcast({ type: "knowledge-change", handle, knowledgeName, acquired });
-  }, [updateSheet, broadcast]);
+  }, [updateSheet]);
 
-  const onReputationChange = useCallback((handle: string, key: keyof Reputation, delta: number) => {
+  const applyReputationChange = useCallback((handle: string, key: keyof Reputation, delta: number) => {
     updateSheet(handle, (sheet) => ({
       ...sheet,
       reputation: { ...sheet.reputation, [key]: Math.max(0, sheet.reputation[key] + delta) },
     }));
-    broadcast({ type: "reputation-change", handle, key, delta });
-  }, [updateSheet, broadcast]);
+  }, [updateSheet]);
 
-  const onCyberwareInstall = useCallback((handle: string, trackingCode: string) => {
+  const applyCyberwareInstall = useCallback((handle: string, trackingCode: string) => {
     const entry = cromosItemsRef.current.find((c) => c.trackingCode === trackingCode);
     if (!entry || !IMPLANT_TYPES.has(entry.type)) return;
 
@@ -200,10 +197,9 @@ export function usePortalMutations({
         resources: getNewResources(sheet.resources, vit, agi, int, sheet.level, newCyberware),
       };
     });
-    broadcast({ type: "cyberware-install", handle, trackingCode, implant: entry });
-  }, [updateSheet, broadcast]);
+  }, [updateSheet]);
 
-  const onCyberwareRemove = useCallback((handle: string, trackingCode: string) => {
+  const applyCyberwareRemove = useCallback((handle: string, trackingCode: string) => {
     let returnedItem: any = null;
     updateSheet(handle, (sheet) => {
       const targetImplant = sheet.cyberware.find((c) => c.trackingCode === trackingCode);
@@ -236,18 +232,16 @@ export function usePortalMutations({
         resources: getNewResources(sheet.resources, vit, agi, int, sheet.level, newCyberware),
       };
     });
-    broadcast({ type: "cyberware-remove", handle, trackingCode, returnedItem });
-  }, [updateSheet, broadcast]);
+  }, [updateSheet]);
 
-  const onCreditsChange = useCallback((handle: string, delta: number) => {
+  const applyCreditsChange = useCallback((handle: string, delta: number) => {
     updateSheet(handle, (sheet) => ({
       ...sheet,
       credits: Math.max(0, sheet.credits + delta),
     }));
-    broadcast({ type: "credits-change", handle, delta });
-  }, [updateSheet, broadcast]);
+  }, [updateSheet]);
 
-  const onInventoryAddItem = useCallback((handle: string, item: CromosEntry, quantity: number = 1) => {
+  const applyInventoryAddItem = useCallback((handle: string, item: CromosEntry, quantity: number = 1) => {
     updateSheet(handle, (sheet) => {
       const existingIndex = sheet.inventory.findIndex(i => i.trackingCode === item.trackingCode);
       const newInventory = [...sheet.inventory];
@@ -266,10 +260,9 @@ export function usePortalMutations({
       }
       return { ...sheet, inventory: newInventory };
     });
-    broadcast({ type: "inventory-add", handle, item, quantity });
-  }, [updateSheet, broadcast]);
+  }, [updateSheet]);
 
-  const onInventoryRemoveItem = useCallback((handle: string, trackingCode: string, quantity: number = 1) => {
+  const applyInventoryRemoveItem = useCallback((handle: string, trackingCode: string, quantity: number = 1) => {
     updateSheet(handle, (sheet) => {
       const existingIndex = sheet.inventory.findIndex(i => i.trackingCode === trackingCode);
       if (existingIndex === -1) return sheet;
@@ -283,10 +276,9 @@ export function usePortalMutations({
       }
       return { ...sheet, inventory: newInventory };
     });
-    broadcast({ type: "inventory-remove", handle, trackingCode, quantity });
-  }, [updateSheet, broadcast]);
+  }, [updateSheet]);
 
-  const onSheetUpdate = useCallback((handle: string, fields: Partial<PlayerSheet>) => {
+  const applySheetUpdate = useCallback((handle: string, fields: Partial<PlayerSheet>) => {
     updateSheet(handle, (sheet) => {
       const updated = { ...sheet, ...fields };
       if (fields.level != null && fields.level !== sheet.level) {
@@ -302,8 +294,94 @@ export function usePortalMutations({
       }
       return updated;
     });
+  }, [updateSheet]);
+
+  const applyResetStats = useCallback((handle: string) => {
+    updateSheet(handle, (sheet) => ({
+      ...sheet,
+      stats: sheet.stats.map((s) => ({ ...s, value: 1 })),
+      availableAttributePoints: deriveAvailableAttributePoints(sheet.level, 4),
+      resources: deriveResources(1, 1, 1, sheet.level, sheet.cyberware),
+    }));
+  }, [updateSheet]);
+
+  const applyAbilityAssign = useCallback((handle: string, abilityId: string) => {
+    const ability = abilitiesItemsRef.current.find((a) => a.id === abilityId);
+    if (!ability) return;
+    updateSheet(handle, (sheet) => {
+      if (sheet.abilities.some((a) => a.id === abilityId)) return sheet;
+      return { ...sheet, abilities: [...sheet.abilities, ability] };
+    });
+  }, [updateSheet]);
+
+  const applyAbilityRemove = useCallback((handle: string, abilityId: string) => {
+    updateSheet(handle, (sheet) => ({
+      ...sheet,
+      abilities: sheet.abilities.filter((a) => a.id !== abilityId),
+    }));
+  }, [updateSheet]);
+
+  // --- MUTATIONS (Local State Update + Broadcast) ---
+
+  const onStatChange = useCallback((handle: string, key: StatKey, delta: number) => {
+    applyStatChange(handle, key, delta);
+    broadcast({ type: "stat-change", handle, key, delta });
+  }, [applyStatChange, broadcast]);
+
+  const onResourceChange = useCallback((handle: string, resource: ResourceKey, delta: number, allowOverflow: boolean = false) => {
+    applyResourceChange(handle, resource, delta, allowOverflow);
+    broadcast({ type: "resource-change", handle, resource, delta, allowOverflow });
+  }, [applyResourceChange, broadcast]);
+
+  const onSkillChange = useCallback((handle: string, skillName: string, delta: number) => {
+    applySkillChange(handle, skillName, delta);
+    broadcast({ type: "skill-change", handle, skillName, delta });
+  }, [applySkillChange, broadcast]);
+
+  const onKnowledgeChange = useCallback((handle: string, knowledgeName: string, acquired: boolean) => {
+    applyKnowledgeChange(handle, knowledgeName, acquired);
+    broadcast({ type: "knowledge-change", handle, knowledgeName, acquired });
+  }, [applyKnowledgeChange, broadcast]);
+
+  const onReputationChange = useCallback((handle: string, key: keyof Reputation, delta: number) => {
+    applyReputationChange(handle, key, delta);
+    broadcast({ type: "reputation-change", handle, key, delta });
+  }, [applyReputationChange, broadcast]);
+
+  const onCyberwareInstall = useCallback((handle: string, trackingCode: string) => {
+    const entry = cromosItemsRef.current.find((c) => c.trackingCode === trackingCode);
+    if (!entry) return;
+    applyCyberwareInstall(handle, trackingCode);
+    broadcast({ type: "cyberware-install", handle, trackingCode, implant: entry });
+  }, [applyCyberwareInstall, broadcast]);
+
+  const onCyberwareRemove = useCallback((handle: string, trackingCode: string) => {
+    const targetImplant = sheets.find(s => s.handle === handle)?.cyberware.find(c => c.trackingCode === trackingCode);
+    if (!targetImplant) return;
+    const entry = cromosItemsRef.current.find((c) => c.trackingCode === trackingCode);
+    applyCyberwareRemove(handle, trackingCode);
+    broadcast({ type: "cyberware-remove", handle, trackingCode, returnedItem: entry ? { ...entry, quantity: 1 } : null });
+  }, [applyCyberwareRemove, sheets, broadcast]);
+
+  const onCreditsChange = useCallback((handle: string, delta: number) => {
+    applyCreditsChange(handle, delta);
+    broadcast({ type: "credits-change", handle, delta });
+  }, [applyCreditsChange, broadcast]);
+
+  const onInventoryAddItem = useCallback((handle: string, item: CromosEntry, quantity: number = 1) => {
+    applyInventoryAddItem(handle, item, quantity);
+    broadcast({ type: "inventory-add", handle, item, quantity });
+  }, [applyInventoryAddItem, broadcast]);
+
+  const onInventoryRemoveItem = useCallback((handle: string, trackingCode: string, quantity: number = 1) => {
+    applyInventoryRemoveItem(handle, trackingCode, quantity);
+    broadcast({ type: "inventory-remove", handle, trackingCode, quantity });
+  }, [applyInventoryRemoveItem, broadcast]);
+
+  const onSheetUpdate = useCallback((handle: string, fields: Partial<PlayerSheet>) => {
+    applySheetUpdate(handle, fields);
     broadcast({ type: "sheet-update", handle, fields });
-  }, [updateSheet, broadcast]);
+  }, [applySheetUpdate, broadcast]);
 
   const onPlayerCreate = useCallback((handle: string, password: string, character: string, role: string, tone: Tone) => {
     const profile = createDefaultProfile(handle, password, character, tone);
@@ -324,14 +402,9 @@ export function usePortalMutations({
   }, [setHudEvents, broadcast]);
 
   const onResetStats = useCallback((handle: string) => {
-    updateSheet(handle, (sheet) => ({
-      ...sheet,
-      stats: sheet.stats.map((s) => ({ ...s, value: 1 })),
-      availableAttributePoints: deriveAvailableAttributePoints(sheet.level, 4),
-      resources: deriveResources(1, 1, 1, sheet.level, sheet.cyberware),
-    }));
+    applyResetStats(handle);
     broadcast({ type: "reset-stats", handle });
-  }, [updateSheet, broadcast]);
+  }, [applyResetStats, broadcast]);
 
   const onPlayerDelete = useCallback((handle: string) => {
     setProfiles((prev) => prev.filter((p) => p.handle !== handle));
@@ -370,22 +443,14 @@ export function usePortalMutations({
   }, [setAbilitiesItems, broadcast]);
 
   const onAbilityAssign = useCallback((handle: string, abilityId: string) => {
-    const ability = abilitiesItemsRef.current.find((a) => a.id === abilityId);
-    if (!ability) return;
-    updateSheet(handle, (sheet) => {
-      if (sheet.abilities.some((a) => a.id === abilityId)) return sheet;
-      return { ...sheet, abilities: [...sheet.abilities, ability] };
-    });
+    applyAbilityAssign(handle, abilityId);
     broadcast({ type: "ability-assign", handle, abilityId });
-  }, [updateSheet, broadcast]);
+  }, [applyAbilityAssign, broadcast]);
 
   const onAbilityRemove = useCallback((handle: string, abilityId: string) => {
-    updateSheet(handle, (sheet) => ({
-      ...sheet,
-      abilities: sheet.abilities.filter((a) => a.id !== abilityId),
-    }));
+    applyAbilityRemove(handle, abilityId);
     broadcast({ type: "ability-remove", handle, abilityId });
-  }, [updateSheet, broadcast]);
+  }, [applyAbilityRemove, broadcast]);
 
   const onSendHack = useCallback((targetHandle: string, message: string) => {
     broadcast({ type: "trigger-hack", targetHandle, message });
@@ -397,58 +462,61 @@ export function usePortalMutations({
   }, [setProfiles, broadcast]);
 
   return useMemo(() => ({
-    onStatChange,
-    onResourceChange,
-    onResetStats,
-    onSkillChange,
-    onKnowledgeChange,
-    onReputationChange,
-    onCyberwareInstall,
-    onCyberwareRemove,
-    onSheetUpdate,
-    onPlayerCreate,
-    onPlayerDelete,
-    onCromosCreate,
-    onCromosUpdate,
-    onCromosDelete,
-    onAbilityCreate,
-    onAbilityUpdate,
-    onAbilityDelete,
-    onAbilityAssign,
-    onAbilityRemove,
-    onBroadcastEvent,
-    onSendHack,
-    onCreditsChange,
-    onInventoryAddItem,
-    onInventoryRemoveItem,
-    onProfileUpdate,
-    updateSheet,
+    // Broadcasting mutations for standard UI use
+    mutations: {
+      onStatChange,
+      onResourceChange,
+      onResetStats,
+      onSkillChange,
+      onKnowledgeChange,
+      onReputationChange,
+      onCyberwareInstall,
+      onCyberwareRemove,
+      onSheetUpdate,
+      onPlayerCreate,
+      onPlayerDelete,
+      onCromosCreate,
+      onCromosUpdate,
+      onCromosDelete,
+      onAbilityCreate,
+      onAbilityUpdate,
+      onAbilityDelete,
+      onAbilityAssign,
+      onAbilityRemove,
+      onBroadcastEvent,
+      onSendHack,
+      onCreditsChange,
+      onInventoryAddItem,
+      onInventoryRemoveItem,
+      onProfileUpdate,
+    },
+    // Pure state actions for sync/handleMessage use
+    actions: {
+      applyStatChange,
+      applyResourceChange,
+      applyResetStats,
+      applySkillChange,
+      applyKnowledgeChange,
+      applyReputationChange,
+      applyCyberwareInstall,
+      applyCyberwareRemove,
+      applySheetUpdate,
+      applyCreditsChange,
+      applyInventoryAddItem,
+      applyInventoryRemoveItem,
+      applyAbilityAssign,
+      applyAbilityRemove,
+      updateSheet,
+    }
   }), [
-    onStatChange,
-    onResourceChange,
-    onResetStats,
-    onSkillChange,
-    onKnowledgeChange,
-    onReputationChange,
-    onCyberwareInstall,
-    onCyberwareRemove,
-    onSheetUpdate,
-    onPlayerCreate,
-    onPlayerDelete,
-    onCromosCreate,
-    onCromosUpdate,
-    onCromosDelete,
-    onAbilityCreate,
-    onAbilityUpdate,
-    onAbilityDelete,
-    onAbilityAssign,
-    onAbilityRemove,
-    onBroadcastEvent,
-    onSendHack,
-    onCreditsChange,
-    onInventoryAddItem,
-    onInventoryRemoveItem,
-    onProfileUpdate,
-    updateSheet,
+      onStatChange, onResourceChange, onResetStats, onSkillChange, onKnowledgeChange,
+      onReputationChange, onCyberwareInstall, onCyberwareRemove, onSheetUpdate,
+      onPlayerCreate, onPlayerDelete, onCromosCreate, onCromosUpdate, onCromosDelete,
+      onAbilityCreate, onAbilityUpdate, onAbilityDelete, onAbilityAssign, onAbilityRemove,
+      onBroadcastEvent, onSendHack, onCreditsChange, onInventoryAddItem, onInventoryRemoveItem,
+      onProfileUpdate, applyStatChange, applyResourceChange, applyResetStats,
+      applySkillChange, applyKnowledgeChange, applyReputationChange, applyCyberwareInstall,
+      applyCyberwareRemove, applySheetUpdate, applyCreditsChange, applyInventoryAddItem,
+      applyInventoryRemoveItem, applyAbilityAssign, applyAbilityRemove, updateSheet,
   ]);
 }
